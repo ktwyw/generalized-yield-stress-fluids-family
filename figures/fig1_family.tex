@@ -1,0 +1,37 @@
+% Fig. 1 of the manuscript, compiled separately: pdflatex fig1_family.tex -> fig1_family.pdf
+\documentclass[12pt,border=2pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\newcommand{\gd}{\dot\gamma}
+\begin{document}
+\definecolor{cFiveP}{HTML}{000000}\definecolor{cGC}{HTML}{0072B2}\definecolor{cGB}{HTML}{D55E00}%
+\definecolor{cTzero}{HTML}{009E73}\definecolor{cHC}{HTML}{CC79A7}\definecolor{cHB}{HTML}{E69F00}%
+\definecolor{cMB}{HTML}{767676}\definecolor{cCTS}{HTML}{56B4E9}%
+\begin{tikzpicture}[
+  box/.style={draw=#1, line width=0.9pt, rounded corners=2pt, align=center, font=\scriptsize,
+              inner sep=2.5pt, minimum height=2.2em},
+  arr/.style={-{Stealth[length=4pt]}, thin, draw=black!70},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt}]
+% row k = 5
+\node[box=cFiveP] (P5) at (0,0) {{\footnotesize 5P ($k = 5$)}\\ $\tau^m = \tau_0^m + (\mu_p\gd)^m + K\gd^n$};
+% row k = 4
+\node[box=cGC] (GC) at (-3.3,-1.95) {{\footnotesize GC ($k = 4$)}\\ $\tau^m = \tau_0^m + K\gd^n$};
+\node[box=cGB] (GB) at (0,-1.95) {{\footnotesize GB ($k = 4$)}\\ $\tau = \tau_0 + \mu_p\gd + K\gd^n$};
+\node[box=cTzero] (T0) at (3.55,-1.95) {{\footnotesize T0 ($k = 4$)}\\ $\tau^m = (\mu_p\gd)^m + K\gd^n$\\ $m < 0$: CY, $\eta_\infty = 0$};
+% row k = 3
+\node[box=cHC] (HC) at (-5.25,-3.95) {{\footnotesize HC ($k = 3$)}\\ $\tau^m = \tau_0^m + (\mu_p\gd)^m$};
+\node[box=cHB] (HB) at (-2.35,-3.95) {{\footnotesize HB ($k = 3$)}\\ $\tau = \tau_0 + K\gd^n$};
+\node[box=cMB] (MB) at (0.55,-3.95) {{\footnotesize MB ($k = 3$)}\\ $\tau = \tau_0 + \mu_p\gd + K\gd^2$};
+\node[box=cCTS] (CT) at (3.75,-3.95) {{\footnotesize CTS ($k = 3$)}\\ $\tau = \tau_0 + \mu_p\gd + K\gd^{1/2}$};
+% restrictions
+\draw[arr] ([xshift=-20pt]P5.south) -- node[lab, pos=0.5]{$\mu_p = 0$} (GC.north);
+\draw[arr] (P5.south) -- node[lab, pos=0.5]{$m = 1$} (GB.north);
+\draw[arr] ([xshift=20pt]P5.south) -- node[lab, pos=0.5]{$A = 0$} (T0.north);
+\draw[arr] (P5.west) -| node[lab, pos=0.3, above=1pt, fill=none]{$K = 0$, or $n = m^{*}$} (HC.north);
+\draw[arr] (GC.south) -- node[lab, pos=0.5]{$m = 1$} (HB.north);
+\draw[arr] ([xshift=-14pt]GB.south) -- node[lab, pos=0.5]{$\mu_p = 0$} (HB.north east);
+\draw[arr] ([xshift=4pt]GB.south) -- node[lab, pos=0.5]{$n = 2$} (MB.north);
+\draw[arr] ([xshift=18pt]GB.south) -- node[lab, pos=0.5]{$n = \tfrac12$} (CT.north west);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,3220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yield-stress model family fitted without starting values</title>
+<meta name="description" content="Least-squares fit, without starting values, of every member of the five-parameter yield-stress model family (generalized Casson, generalized Bingham, Heinz–Casson, Herschel–Bulkley, Carreau–Yasuda with zero high-shear viscosity and others), model selection by AICc with an edge rule, regime crossovers, perturbation check, batch fitting, and pipe-flow workbench.">
+<meta name="author" content="Yanwei Wang">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #eef2f4;
+  --surface: #ffffff;
+  --surface-2: #f6f8f9;
+  --ink: #16232d;
+  --ink-2: #4c5b68;
+  --ink-3: #8593a0;
+  --line: #d5dde3;
+  --teal: #0b6b6b;
+  --teal-soft: rgba(11,107,107,0.12);
+  --amber: #b8641a;
+  --amber-soft: rgba(184,100,26,0.14);
+  --danger: #a4322b;
+  --data: #35506a;
+  --focus: #1f7de0;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12181e;
+    --surface: #1a2229;
+    --surface-2: #202a32;
+    --ink: #e6ecf0;
+    --ink-2: #b3bfc9;
+    --ink-3: #7d8b97;
+    --line: #2f3b46;
+    --teal: #4fb5ae;
+    --teal-soft: rgba(79,181,174,0.16);
+    --amber: #e0a15c;
+    --amber-soft: rgba(224,161,92,0.16);
+    --danger: #e3776f;
+    --data: #9db4ca;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12181e; --surface: #1a2229; --surface-2: #202a32; --ink: #e6ecf0; --ink-2: #b3bfc9;
+  --ink-3: #7d8b97; --line: #2f3b46; --teal: #4fb5ae; --teal-soft: rgba(79,181,174,0.16);
+  --amber: #e0a15c; --amber-soft: rgba(224,161,92,0.16); --danger: #e3776f; --data: #9db4ca;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+[hidden] { display: none !important; }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+a { color: var(--teal); }
+header.top {
+  padding: 28px 24px 16px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header.top h1 {
+  margin: 0 0 4px;
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+header.top p {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 78ch;
+}
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px 40px;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 920px) {
+  main { grid-template-columns: 1fr; padding: 0 16px 32px; }
+  header.top { padding: 20px 16px 12px; }
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.panel > .body { padding: 16px; }
+.panel h2 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+/* segmented switches */
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.seg button {
+  background: var(--surface-2);
+  border: 0;
+  padding: 7px 6px;
+  font: inherit;
+  font-size: 0.86rem;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--teal); color: #fff; }
+.seg.four { grid-template-columns: repeat(4, 1fr); }
+.seg.two { grid-template-columns: repeat(2, 1fr); }
+.preset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.preset-grid button {
+  flex: 1 1 auto;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 0.81rem;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.preset-grid button[aria-pressed="true"] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+.mini-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mini-seg button {
+  background: var(--surface-2);
+  border: 0;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mini-seg button + button { border-left: 1px solid var(--line); }
+.mini-seg button[aria-pressed="true"] { background: var(--teal); color: #fff; }
+.seg button:focus-visible, .mini-seg button:focus-visible, .preset-grid button:focus-visible,
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 1px;
+}
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.fields label, .field label { display: block; font-size: 0.82rem; color: var(--ink-2); margin-bottom: 3px; }
+.fields input, .field input, .field select, .fields select, textarea, .inline-input {
+  width: 100%;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.inline-input { width: auto; padding: 3px 7px; font-size: 0.82rem; }
+.field { margin-top: 10px; }
+.fields .wide { grid-column: 1 / -1; }
+textarea { min-height: 140px; resize: vertical; font-size: 0.88rem; }
+.btn {
+  font: inherit;
+  font-weight: 500;
+  border: 1px solid var(--teal);
+  background: var(--teal);
+  color: #fff;
+  padding: 7px 13px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.btn.quiet { background: transparent; color: var(--teal); }
+.btn.sm { padding: 3px 8px; font-size: 0.78rem; border-radius: 4px; }
+.btn.tiny {
+  padding: 2px 7px;
+  font-size: 0.74rem;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.btn.tiny:hover { border-color: var(--teal); color: var(--teal); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+.drop {
+  display: block;
+  cursor: pointer;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 18px 14px;
+  text-align: center;
+  color: var(--ink-2);
+  background: var(--surface-2);
+}
+.drop.over { border-color: var(--teal); background: var(--teal-soft); }
+.drop input { display: none; }
+.note { font-size: 0.84rem; color: var(--ink-3); margin: 8px 0 0; }
+.msg { margin-top: 12px; font-size: 0.88rem; }
+.msg.error { color: var(--danger); }
+.msg.ok { color: var(--ink-2); }
+/* filter & advanced drawers in left panel */
+.subbox {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.subbox h3 {
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin: 0 0 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+.pill.teal { background: var(--teal-soft); color: var(--teal); border-color: transparent; }
+.pill.amber { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+details.drawer {
+  padding: 0;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+details.drawer summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.88rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  list-style: none;
+}
+details.drawer summary::-webkit-details-marker { display: none; }
+details.drawer summary::after { content: "▾"; color: var(--ink-3); font-size: 0.85rem; }
+details.drawer[open] summary::after { content: "▴"; }
+.chk-line {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+  margin-top: 8px;
+  cursor: pointer;
+}
+.chk-line input { margin-top: 3px; width: auto; }
+/* hero equation & batch banner */
+.batch-block {
+  padding: 16px 20px;
+  border-bottom: 2px solid var(--line);
+  background: var(--surface-2);
+}
+.curve-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.hero {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.equation {
+  font-size: clamp(1.45rem, 3.2vw, 2.3rem);
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.equation .k { color: var(--teal); }
+.equation .n { color: var(--amber); }
+.equation sup { font-size: 0.6em; }
+.equation .unit { font-size: 0.5em; color: var(--ink-3); font-weight: 400; margin-left: 6px; }
+.equation.idle { color: var(--ink-3); font-weight: 400; }
+.equation.warn { color: var(--amber); }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px 18px;
+  margin-top: 14px;
+}
+.stat .l { font-size: 0.8rem; color: var(--ink-2); }
+.stat .v { font-size: 1.05rem; font-weight: 500; }
+.stat .se { font-size: 0.8rem; color: var(--ink-3); }
+.charts { display: grid; grid-template-columns: 1fr; gap: 0; }
+.chart-block { padding: 14px 20px 12px; border-bottom: 1px solid var(--line); }
+.chart-block:last-child { border-bottom: 0; }
+.chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.chart-head h3 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.chart-head p { margin: 2px 0 0; font-size: 0.84rem; color: var(--ink-2); max-width: 72ch; }
+.chart-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chart-wrap { position: relative; height: 320px; margin-top: 8px; }
+.chart-wrap svg { width: 100%; height: 100%; display: block; font-family: inherit; }
+.chart-wrap text { fill: var(--ink-2); font-size: 12px; }
+.chart-wrap .axis { stroke: var(--ink-2); stroke-width: 1; }
+.chart-wrap .grid { stroke: var(--line); stroke-width: 1; }
+.chart-tip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: var(--ink);
+  z-index: 10;
+  max-width: 240px;
+  white-space: nowrap;
+}
+@media (max-width: 640px) { .chart-wrap { height: 260px; } }
+.pipe-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 860px) { .pipe-grid { grid-template-columns: 1fr; } }
+.eng-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: flex-end;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.eng-bar label { display: block; font-size: 0.77rem; color: var(--ink-2); margin-bottom: 2px; }
+.eng-bar input[type="number"] { width: 88px; padding: 4px 6px; font-size: 0.84rem; }
+.eng-bar input[type="range"] { width: 130px; vertical-align: middle; }
+.readout-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 8px;
+  font-size: 0.83rem;
+  color: var(--ink-2);
+}
+.readout-strip strong { color: var(--ink); font-weight: 600; }
+.cx-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cx-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 0.82rem;
+}
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; margin-top: 10px; }
+th, td { text-align: right; padding: 5px 7px; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; color: var(--ink-2); }
+tr.best td { background: var(--teal-soft); }
+tr.excl td { color: var(--ink-3); }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--surface-2); }
+tr.clickable.best:hover td { background: var(--teal-soft); }
+.table-scroll { overflow-x: auto; }
+td .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: baseline; }
+td .lbl { color: var(--ink-3); font-size: 0.79rem; }
+#t-rank th:first-child, #t-rank td:first-child { text-align: center; width: 34px; }
+#t-rank th:nth-child(2), #t-rank td:nth-child(2) { text-align: left; min-width: 165px; }
+#t-rank td:last-child, #t-rank th:last-child { text-align: left; }
+#t-rank td:last-child { white-space: nowrap; }
+#t-rank input[type="checkbox"] { cursor: pointer; width: 14px; height: 14px; vertical-align: middle; }
+.flag { margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--amber); background: var(--amber-soft); font-size: 0.87rem; }
+.flag:empty { display: none; }
+.flag.info { border-left-color: var(--teal); background: var(--teal-soft); }
+.busy { color: var(--ink-3); font-style: italic; }
+footer.method {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+footer.method h2 { font-size: 1rem; color: var(--ink); margin: 0 0 6px; }
+footer.method ol { padding-left: 20px; margin: 6px 0; }
+footer.method li { margin: 4px 0; }
+footer.method code { background: var(--surface-2); padding: 1px 5px; border-radius: 3px; font-size: 0.86em; }
+.gd { position: relative; display: inline-block; font-style: italic; line-height: 1; }
+.gd::after { content: ""; position: absolute; left: 57%; top: 0.02em; width: 0.15em; height: 0.15em; border-radius: 50%; background: currentColor; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+main > * { min-width: 0; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-bar">
+    <h1>Yield-stress model family fitted without starting values</h1>
+    <button class="btn tiny" id="btn-theme" type="button" aria-label="Color theme">Theme: Auto</button>
+  </div>
+  <p>Fits every member of the five-parameter model <em style="white-space: nowrap">τ<sup>m</sup> = τ<sub>0</sub><sup>m</sup> + (μ<sub>p</sub><span class="gd">γ</span>)<sup>m</sup> + K<span class="gd">γ</span><sup>n</sup></em> to one or more measured flow curves without starting values, ranks the members by AICc with a degenerate-edge rule, diagnoses whether the shear-rate window resolves a yield stress, maps regime crossovers and reading-noise stability, and computes laminar pipe flow and radial velocity profiles.
+  All computation runs locally in your browser.</p>
+</header>
+
+<main>
+  <!-- ---------------------------------------------------------------- data -->
+  <section class="panel" aria-labelledby="data-h">
+    <h2 id="data-h">Data &amp; Settings</h2>
+    <div class="body">
+      <div class="seg" role="group" aria-label="Data source">
+        <button type="button" data-src="synthetic" aria-pressed="false">Synthetic</button>
+        <button type="button" data-src="upload" aria-pressed="false">Upload CSV</button>
+        <button type="button" data-src="paste" aria-pressed="true">Paste / Examples</button>
+      </div>
+
+      <div id="src-synthetic" hidden>
+        <div class="preset-grid" role="group" aria-label="Synthetic presets">
+          <button type="button" data-pre="fivep" aria-pressed="true">5P fluid</button>
+          <button type="button" data-pre="fivepsep" aria-pressed="false">5P separated</button>
+          <button type="button" data-pre="gb" aria-pressed="false">GB</button>
+          <button type="button" data-pre="hb" aria-pressed="false">HB</button>
+          <button type="button" data-pre="casson" aria-pressed="false">Casson</button>
+          <button type="button" data-pre="noyield" aria-pressed="false">No yield</button>
+          <button type="button" data-pre="cy" aria-pressed="false">CY (m &lt; 0)</button>
+        </div>
+        <div class="fields">
+          <div><label for="s-tau0">Yield stress τ₀ (Pa)</label><input id="s-tau0" type="number" step="any" min="0" value="5"></div>
+          <div><label for="s-mup">Viscosity μₚ or η₀ (Pa s)</label><input id="s-mup" type="number" step="any" min="0" value="0.1"></div>
+          <div><label for="s-K">Coefficient K (Paᵐ sⁿ)</label><input id="s-K" type="number" step="any" min="0" value="1"></div>
+          <div><label for="s-m">Exponent m</label><input id="s-m" type="number" step="any" value="0.5"></div>
+          <div><label for="s-n">Exponent n</label><input id="s-n" type="number" step="any" value="0.2"></div>
+          <div><label for="s-noise">Noise (% of stress)</label><input id="s-noise" type="number" step="any" min="0" value="2"></div>
+          <div><label for="s-gmin">Lowest shear rate (1/s)</label><input id="s-gmin" type="number" step="any" min="0" value="0.158"></div>
+          <div><label for="s-dec">Decades of shear rate</label><input id="s-dec" type="number" step="any" min="0.5" value="5"></div>
+          <div><label for="s-ppd">Points per decade</label><input id="s-ppd" type="number" step="1" min="1" value="8"></div>
+          <div><label for="s-seed">Random seed</label><input id="s-seed" type="number" step="1" value="1"></div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btn-generate" type="button">Generate and fit</button>
+        </div>
+        <p class="note" id="pre-note"></p>
+      </div>
+
+      <div id="src-upload" hidden>
+        <label class="drop" id="drop">
+          <input id="file" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain">
+          <strong>Choose a CSV file</strong> or drop it here<br>
+          <span class="note">Two numeric columns (shear rate in 1/s, shear stress in Pa), or a multi-curve table with grouping columns (sample, formulation, temperature).</span>
+        </label>
+        <div class="fields" id="col-pick" hidden style="margin-top:12px">
+          <div><label for="col-x">Shear-rate column</label><select id="col-x"></select></div>
+          <div><label for="col-y">Stress column</label><select id="col-y"></select></div>
+          <div class="wide"><label for="col-g">Group by (batch mode)</label><select id="col-g"></select></div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btn-fit-upload" type="button" disabled>Fit this file</button>
+        </div>
+        <p class="msg" id="upload-msg"></p>
+      </div>
+
+      <div id="src-paste">
+        <div class="field" style="margin-top:0">
+          <label for="paste">Built-in examples or pasted CSV / two-column data</label>
+          <div class="seg" role="group" aria-label="Example data" style="margin:6px 0 8px">
+            <button type="button" data-ex="foam" aria-pressed="true">Foam</button>
+            <button type="button" data-ex="emulsions" aria-pressed="false">Emulsions (6)</button>
+            <button type="button" data-ex="control" aria-pressed="false">No yield</button>
+          </div>
+          <textarea id="paste" spellcheck="false"></textarea>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btn-fit-paste" type="button">Fit pasted data</button>
+        </div>
+        <p class="note" id="ex-note"></p>
+        <p class="msg" id="paste-msg"></p>
+      </div>
+
+      <!-- Point trimming & torque floor -->
+      <div class="subbox" id="filter-box" hidden>
+        <h3><span>Active points &amp; window trim</span><span class="pill" id="pt-badge">0 / 0</span></h3>
+        <div class="fields">
+          <div class="wide">
+            <label for="f-taumin">Minimum stress floor τ<sub>min</sub> (Pa, optional)</label>
+            <input id="f-taumin" type="number" step="any" min="0" placeholder="0 (keep all)">
+          </div>
+        </div>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn quiet sm" id="btn-drop-lo" type="button" title="Exclude the lowest active shear-rate point">Drop lowest <span class="gd">γ</span></button>
+          <button class="btn quiet sm" id="btn-drop-hi" type="button" title="Exclude the highest active shear-rate point">Drop highest <span class="gd">γ</span></button>
+          <button class="btn quiet sm" id="btn-reset-pts" type="button" disabled>Reset points</button>
+        </div>
+        <p class="note">Tip: click any data marker on the Flow curve or Residuals plot to mute or restore individual points and test endpoint sensitivity.</p>
+      </div>
+
+      <!-- Advanced solver drawer -->
+      <details class="drawer" id="adv-drawer">
+        <summary><span>Search box &amp; screening</span><span class="pill" id="adv-badge">paper defaults</span></summary>
+        <p class="note" style="margin:8px 0">No starting values are used; these search-box bounds and the edge tolerance ε are the only solver settings.</p>
+        <div class="fields">
+          <div><label for="o-mlo">Positive m<sub>min</sub></label><input id="o-mlo" type="number" step="any" min="0.02" max="5" value="0.1"></div>
+          <div><label for="o-mhi">Positive m<sub>max</sub></label><input id="o-mhi" type="number" step="any" min="0.1" max="10" value="2.0"></div>
+          <div><label for="o-nlo">Exponent n<sub>min</sub></label><input id="o-nlo" type="number" step="any" min="0.001" max="1" value="0.02"></div>
+          <div><label for="o-nhi">Exponent n<sub>max</sub></label><input id="o-nhi" type="number" step="any" min="0.2" max="10" value="3.0"></div>
+          <div><label for="o-edge">Edge tolerance ε</label><input id="o-edge" type="number" step="any" min="0" max="0.5" value="0.03"></div>
+          <div><label for="o-nm">Profile m grid</label><input id="o-nm" type="number" step="1" min="15" max="301" value="77"></div>
+          <div class="wide"><label for="o-ngrid">Determinant n grid</label><input id="o-ngrid" type="number" step="1" min="100" max="2000" value="600"></div>
+        </div>
+        <label class="chk-line"><input id="o-cy" type="checkbox" checked><span>Include Carreau–Yasuda branch (m ∈ [−4, −0.1], η<sub>∞</sub> = 0) of T0</span></label>
+        <label class="chk-line"><input id="o-keepedge" type="checkbox"><span>Keep degenerate edge fits (n → 0, n ≈ m) inside AICc ranking</span></label>
+        <div class="actions" style="margin-top:10px">
+          <button class="btn quiet sm" id="btn-adv-apply" type="button">Apply &amp; refit</button>
+          <button class="btn quiet sm" id="btn-adv-reset" type="button">Reset paper defaults</button>
+        </div>
+      </details>
+
+      <p class="msg" id="fit-msg"></p>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------------------- result -->
+  <section class="panel" aria-live="polite">
+    <!-- Multi-curve batch summary -->
+    <div class="batch-block" id="batch-block" hidden>
+      <div class="chart-head">
+        <div>
+          <h3 id="batch-title">Batch comparison</h3>
+          <p>Click any row below to inspect its full member ranking, diagnostics, crossovers and pipe flow. Chart markers show the selected τ₀ and vertical bars span τ₀ across all members within ΔAICc &lt; 2.</p>
+        </div>
+        <div class="chart-tools">
+          <button class="btn tiny" id="btn-batch-csv" type="button">Batch CSV</button>
+          <button class="btn tiny" id="btn-batch-json" type="button">Batch JSON</button>
+          <button class="btn tiny" id="btn-batch-tex" type="button">Copy batch LaTeX</button>
+          <button class="btn tiny" data-exp="c-batch" data-kind="svg" type="button">SVG</button>
+          <button class="btn tiny" data-exp="c-batch" data-kind="png" type="button">PNG</button>
+        </div>
+      </div>
+      <div class="chart-wrap" id="c-batch" role="img" aria-label="Yield stress comparison across batch curves" style="height:220px"></div>
+      <div class="table-scroll">
+        <table id="t-batch">
+          <thead><tr><th>curve</th><th>N</th><th>selected</th><th>τ₀ (Pa)</th><th>ΔAICc &lt; 2 set (τ₀ span, Pa)</th><th>RMS (%)</th><th>status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="curve-nav" id="curve-nav" hidden>
+        <span class="pill teal" id="curve-badge"></span>
+        <button class="btn tiny" id="btn-prev-curve" type="button">← Previous</button>
+        <button class="btn tiny" id="btn-next-curve" type="button">Next →</button>
+      </div>
+      <p class="equation idle" id="verdict">Load a flow curve or generate synthetic data to fit the model family</p>
+      <div class="stats" id="stats" hidden>
+        <div class="stat"><div class="l">Selected member</div><div class="v" id="v-model"></div><div class="se" id="v-label"></div></div>
+        <div class="stat"><div class="l">Yield stress τ₀</div><div class="v" id="v-tau0"></div><div class="se">Pa</div></div>
+        <div class="stat"><div class="l">Plastic viscosity μₚ</div><div class="v" id="v-mup"></div><div class="se">Pa s</div></div>
+        <div class="stat"><div class="l">Coefficient K</div><div class="v" id="v-K"></div><div class="se">Paᵐ sⁿ</div></div>
+        <div class="stat"><div class="l">Exponents m, n</div><div class="v" id="v-mn"></div><div class="se" id="v-mnnote"></div></div>
+        <div class="stat"><div class="l">RMS relative residual</div><div class="v" id="v-rms"></div><div class="se" id="v-pts"></div></div>
+      </div>
+      <p class="flag" id="flags"></p>
+      <div class="actions" id="dl" hidden>
+        <button class="btn quiet sm" id="btn-dl-json" type="button">Result (JSON)</button>
+        <button class="btn quiet sm" id="btn-dl-curve" type="button">Fitted curves (CSV)</button>
+        <button class="btn quiet sm" id="btn-dl-pipe" type="button">Pipe flow (CSV)</button>
+        <button class="btn quiet sm" id="btn-dl-data" type="button">Data used (CSV)</button>
+        <button class="btn quiet sm" id="btn-cp-tex" type="button">Copy LaTeX table</button>
+        <button class="btn quiet sm" id="btn-cp-py" type="button">Copy Python snippet</button>
+        <button class="btn quiet sm" id="btn-cp-url" type="button">Copy shareable link</button>
+      </div>
+    </div>
+
+    <div class="chart-block" id="rank-block" hidden>
+      <div class="chart-head">
+        <div>
+          <h3>All members, ranked by AICc</h3>
+          <p>Check or uncheck members in the first column to compare any subset across the Flow curve, Residuals and Pipe flow plots. ΔAICc &lt; 2: about as well supported as the best; &gt; 10: no support. “excl.”: degenerate-edge fit left out of the screened ranking (bracketed ΔAICc is relative to the selected member).</p>
+        </div>
+        <div class="chart-tools">
+          <button class="btn tiny" id="btn-reset-sel" type="button" hidden>Reset overlays to ΔAICc &lt; 2</button>
+        </div>
+      </div>
+      <div class="table-scroll"><table id="t-rank"><thead><tr><th title="Overlay on charts">plot</th><th>member</th><th>k</th><th>ΔAICc</th><th>weight</th><th>RMS (%)</th><th>τ₀ (Pa)</th><th>μₚ (Pa s)</th><th>K</th><th>m</th><th>n</th><th>notes</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Notes: n→0, the power-law term is nearly constant and acts as a yield stress; n≈m, the plastic and power-law terms coincide; τ₀ = 0, μₚ = 0 or K = 0, that coefficient vanished and the fit is a smaller member; m at bound or n at bound, that exponent stopped at the end of its search range; non-monotone, a Carreau–Yasuda-branch fit with n &lt; 0, whose stress eventually falls with the shear rate.</p>
+      <p class="note" id="cy-note"></p>
+    </div>
+
+    <div class="charts" id="charts" hidden>
+      <!-- 1. Flow curve -->
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h3>Flow curve</h3><p id="fit-note">Data and checked members; shaded: measured shear-rate window. Click any data marker to mute or restore it.</p></div>
+          <div class="chart-tools">
+            <div class="mini-seg" role="group" aria-label="Flow curve coordinates">
+              <button type="button" data-fview="log" aria-pressed="true">τ vs <span class="gd">γ</span> (log)</button>
+              <button type="button" data-fview="eta" aria-pressed="false">η = τ/<span class="gd">γ</span> (log)</button>
+              <button type="button" data-fview="lin" aria-pressed="false">τ vs <span class="gd">γ</span> (linear)</button>
+            </div>
+            <button class="btn tiny" data-exp="c-fit" data-kind="svg" type="button">SVG</button>
+            <button class="btn tiny" data-exp="c-fit" data-kind="png" type="button">PNG</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="c-fit" role="img" aria-label="Flow curve with fitted members"></div>
+      </div>
+
+      <!-- 2. Relative residuals -->
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h3>Relative residuals</h3><p>Fitted minus measured stress, relative to measured stress, for checked members. Click any point to mute or restore it.</p></div>
+          <div class="chart-tools">
+            <button class="btn tiny" data-exp="c-res" data-kind="svg" type="button">SVG</button>
+            <button class="btn tiny" data-exp="c-res" data-kind="png" type="button">PNG</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="c-res" role="img" aria-label="Relative residuals against shear rate" style="height:230px"></div>
+      </div>
+
+      <!-- 3. Regime shares, local slope & crossovers -->
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h3>Regime shares, local log–log slope &amp; crossover rates</h3><p id="shares-note">Fractional contribution w<sub>j</sub>(<span class="gd">γ</span>) of each term in τ<sup>m</sup> (or local slope d ln τ / d ln <span class="gd">γ</span>) across and beyond the measured window (shaded).</p></div>
+          <div class="chart-tools">
+            <select id="shares-member" class="inline-input" aria-label="Member for regime shares"></select>
+            <div class="mini-seg" role="group" aria-label="Regime view">
+              <button type="button" data-sview="shares" aria-pressed="true">Term shares w<sub>j</sub></button>
+              <button type="button" data-sview="slope" aria-pressed="false">Slope d ln τ / d ln <span class="gd">γ</span></button>
+            </div>
+            <button class="btn tiny" data-exp="c-shares" data-kind="svg" type="button">SVG</button>
+            <button class="btn tiny" data-exp="c-shares" data-kind="png" type="button">PNG</button>
+          </div>
+        </div>
+        <div class="cx-strip" id="cx-strip"></div>
+        <div class="chart-wrap" id="c-shares" role="img" aria-label="Term shares or local slope against shear rate" style="height:255px"></div>
+        <p class="flag info" id="advisor-box"></p>
+      </div>
+
+      <!-- 4. Pipe flow & radial velocity profile workbench -->
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h3>Pipe-flow &amp; plug-velocity workbench</h3><p id="pipe-note">Steady laminar pipe flow by Rabinowitsch–Mooney integration, alongside the radial velocity profile u(r)/U and unsheared plug r₀/R = τ₀/τ<sub>w</sub> at the operating wall stress.</p></div>
+          <div class="chart-tools">
+            <div class="mini-seg" role="group" aria-label="Pipe flow units">
+              <button type="button" data-pview="dimless" aria-pressed="true">4Q/(πR³) vs τ<sub>w</sub></button>
+              <button type="button" data-pview="eng" aria-pressed="false">Q (L/min) vs Δp (kPa)</button>
+            </div>
+            <button class="btn tiny" data-exp="c-pipe" data-kind="svg" type="button">Pipe SVG</button>
+            <button class="btn tiny" data-exp="c-pipe" data-kind="png" type="button">Pipe PNG</button>
+            <button class="btn tiny" data-exp="c-vel" data-kind="svg" type="button">Profile SVG</button>
+            <button class="btn tiny" data-exp="c-vel" data-kind="png" type="button">Profile PNG</button>
+          </div>
+        </div>
+        <div class="eng-bar">
+          <div><label for="p-D">Diameter D (mm)</label><input id="p-D" type="number" step="any" min="0.1" value="25"></div>
+          <div><label for="p-L">Length L (m)</label><input id="p-L" type="number" step="any" min="0.01" value="10"></div>
+          <div><label for="p-rho">Density ρ (kg/m³)</label><input id="p-rho" type="number" step="any" min="1" value="1000"></div>
+          <div>
+            <label for="p-tw">Operating wall stress τ<sub>w</sub> (Pa)</label>
+            <input id="p-tw" type="number" step="any" min="0.0001" value="50">
+            <input id="p-tw-range" type="range" min="0" max="100" step="0.5" value="50" aria-label="Operating wall stress slider">
+          </div>
+        </div>
+        <div class="readout-strip" id="pipe-readout"></div>
+        <div class="pipe-grid">
+          <div class="chart-wrap" id="c-pipe" role="img" aria-label="Pipe flow curve"></div>
+          <div class="chart-wrap" id="c-vel" role="img" aria-label="Radial velocity profile u(r)/U against r/R"></div>
+        </div>
+      </div>
+
+      <!-- 5. Profile over m -->
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h3>Profile over the exponent m</h3><p id="prof-note">Smallest sum of squares S(m)/S<sub>min</sub> across the m grid for free-m members; horizontal dashed line marks the 95% profile-likelihood F-threshold.</p></div>
+          <div class="chart-tools">
+            <button class="btn tiny" data-exp="c-prof" data-kind="svg" type="button">SVG</button>
+            <button class="btn tiny" data-exp="c-prof" data-kind="png" type="button">PNG</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="c-prof" role="img" aria-label="Profiled residual against m" style="height:280px"></div>
+      </div>
+
+      <!-- 6. Consistency determinant F(n) -->
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h3>The consistency determinant F(n)</h3><p id="det-note"></p></div>
+          <div class="chart-tools">
+            <select id="det-member" class="inline-input" aria-label="Member for determinant F(n)"></select>
+            <button class="btn tiny" data-exp="c-det" data-kind="svg" type="button">SVG</button>
+            <button class="btn tiny" data-exp="c-det" data-kind="png" type="button">PNG</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="c-det" role="img" aria-label="Scaled determinant against n" style="height:260px"></div>
+      </div>
+
+      <!-- 7. Reading-noise / perturbation robustness check -->
+      <div class="chart-block">
+        <div class="chart-head">
+          <div>
+            <h3>Reading-noise &amp; perturbation robustness check</h3>
+            <p>Refits perturbed copies τ<sub>i</sub>(1 + σ z<sub>i</sub>) in a background worker to test how stable the selected member, the unresolved-yield flag and τ₀ (both selected and Akaike-weight model-averaged) are against experimental or digitization noise.</p>
+          </div>
+        </div>
+        <div class="eng-bar">
+          <div><label for="b-copies">Perturbed copies</label><input id="b-copies" type="number" step="10" min="10" max="500" value="50"></div>
+          <div><label for="b-noise">Noise σ (% of τ)</label><input id="b-noise" type="number" step="any" min="0.05" max="25" value="0.5"></div>
+          <div><label for="b-seed">Seed</label><input id="b-seed" type="number" step="1" value="42"></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn sm" id="btn-perturb" type="button">Run perturbation check</button>
+            <button class="btn quiet sm" id="btn-perturb-stop" type="button" hidden>Cancel</button>
+            <span class="note" id="perturb-status" style="margin:0"></span>
+          </div>
+        </div>
+        <div id="perturb-out" hidden style="margin-top:10px"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="method">
+  <h2>How the method works</h2>
+  <p>The model τ<sup>m</sup> = τ₀<sup>m</sup> + (μₚ<span class="gd">γ</span>)<sup>m</sup> + K<span class="gd">γ</span><sup>n</sup> is linear in A = τ₀<sup>m</sup>, B = μₚ<sup>m</sup> and C = K once m and n are fixed. Its members are the five-parameter model (5P), the generalized Casson model of Shul'man and of Ofoli and co-workers (GC, μₚ = 0), the generalized Bingham model (GB, m = 1), the member without a yield stress (T0, τ₀ = 0; Sisko at m = 1 and, for m &lt; 0, the Carreau–Yasuda model with zero high-shear viscosity), Heinz–Casson (HC, n = m), Herschel–Bulkley (HB, m = 1, μₚ = 0), modified Bingham (MB, m = 1, n = 2) and the model of Caggioni et al. (CTS, m = 1, n = 1/2); Casson, Bingham and Robertson–Stiff are special cases.</p>
+  <ol>
+    <li>At fixed m the fit is done on y = τ<sup>m</sup> with weights that make it a relative stress fit. The normal equations for A, B, C and the stationarity condition in n are linear and homogeneous in (A, B, C, 1); they have a solution only where the (k + 1) × (k + 1) consistency determinant F(n) vanishes, which extends Mullineux's determinant for the Herschel–Bulkley model.</li>
+    <li>F is proportional to det G · dS/dn, with G the Gram matrix of the linear columns. Where two columns coincide (n = m, or n = 0 next to the constant column) det G vanishes and F changes sign without a minimum of S: these spurious roots are skipped. Every other root on a 600-point grid in n is refined by Brent's method, and each candidate is polished at fixed m on the exact relative stress residual τ<sub>model</sub>/τ − 1.</li>
+    <li>m is scanned on 77 points; the three lowest minima of the profile S(m) are polished over all parameters with the coefficients kept non-negative. Nothing but the data and the search box enters.</li>
+    <li>Members are ranked by AICc = N ln(S/N) + 2k′ + 2k′(k′ + 1)/(N − k′ − 1), with k′ = k + 1 counting the error variance. A fit whose free exponent lies on a degenerate edge (n → 0, where the power-law term acts as a yield stress, or n ≈ m) is left out of the ranking. When the best fit overall is a no-yield fit on the edge n → 0 while the edge rule selects a member with a yield stress, the app reports that the window of shear rates does not resolve the yield stress: extend the data to lower shear rates.</li>
+    <li>Pipe flow follows from the fitted flow curve by the Rabinowitsch–Mooney relation 4Q/(πR³) = (4/τ<sub>w</sub>³)∫₀<sup>τ<sub>w</sub></sup> τ² <span class="gd">γ</span>(τ) dτ, with <span class="gd">γ</span> = 0 below the yield stress, and radial velocity u(r)/U = τ<sub>w</sub>² [∫<sub>τ<sub>w</sub>r/R</sub><sup>τ<sub>w</sub></sup> <span class="gd">γ</span>(τ) dτ] / ∫₀<sup>τ<sub>w</sub></sup> τ² <span class="gd">γ</span>(τ) dτ with an unsheared plug inside r/R ≤ τ₀/τ<sub>w</sub>.</li>
+  </ol>
+  <p>The Python package in the <a href="https://github.com/ktwyw/generalized-yield-stress-fluids-family">GitHub repository</a> implements the same procedure and reproduces every result of the paper; this page gives the same fits to round-off. Method: Y. Wang, “Fitting a family of yield-stress models without starting values and recognizing an unresolved yield stress”, submitted to the <i>Journal of Non-Newtonian Fluid Mechanics</i> (2026); the determinant extends G. Mullineux, <a href="https://doi.org/10.1016/j.apm.2007.09.010">Appl. Math. Model. 32 (2008) 2538–2551</a>. The same approach for the Carreau–Yasuda model: <a href="https://github.com/ktwyw/carreau-yasuda-determinant-fit">ktwyw/carreau-yasuda-determinant-fit</a>. Foam example: digitized from Fig. 3b of G. Ovarlez, K. Krishan and S. Cohen-Addad, <a href="https://doi.org/10.1209/0295-5075/91/68005">EPL 91 (2010) 68005</a>; emulsion batch example: digitized from Fig. 1 of M. Caggioni, V. Trappe and P. T. Spicer, <a href="https://doi.org/10.1122/1.5120633">J. Rheol. 64 (2020) 413–422</a> (plot-derived values, not the original measurements; cite the original papers). Code under the MIT licence; contact: Yanwei Wang, School of Engineering, Nazarbayev University, yanwei.wang@nu.edu.kz.</p>
+</footer>
+
+<script id="yf-app">
+/* CORE-BEGIN */
+const YF = (() => {
+"use strict";
+/* Search box defaults, matching yieldfamily/core.py */
+const M_LO = 0.1, M_HI = 2.0, M_NEG = [-4.0, -0.1], N_LO = 0.02, N_HI = 3.0, A_LO = 0.02, A_HI = 5.0, EDGE = 0.03;
+
+/* terms: basis functions 1, gdot^m, gdot^n; m, n: fixed value or null (free); nFromM: n = m + a */
+const MODELS = [
+  { key: "5P",  label: "five-parameter model",          k: 5, terms: ["1", "m", "n"], m: null, n: null, mRange: [M_LO, M_HI] },
+  { key: "GC",  label: "generalized Casson",            k: 4, terms: ["1", "n"],      m: null, n: null, mRange: [M_LO, M_HI] },
+  { key: "GB",  label: "generalized Bingham",           k: 4, terms: ["1", "m", "n"], m: 1.0,  n: null },
+  { key: "T0",  label: "no yield stress",               k: 4, terms: ["m", "n"],      m: null, n: null, mRange: [M_LO, M_HI] },
+  { key: "T0",  label: "no yield stress (Carreau–Yasuda, η∞ = 0)", k: 4, terms: ["m", "n"], m: null, n: null, mRange: M_NEG, nFromM: true },
+  { key: "HC",  label: "Heinz–Casson",                  k: 3, terms: ["1", "m"],      m: null, mRange: [M_LO, M_HI] },
+  { key: "HB",  label: "Herschel–Bulkley",              k: 3, terms: ["1", "n"],      m: 1.0,  n: null },
+  { key: "MB",  label: "modified Bingham",              k: 3, terms: ["1", "m", "n"], m: 1.0,  n: 2.0 },
+  { key: "CTS", label: "Caggioni et al. (2020)",        k: 3, terms: ["1", "m", "n"], m: 1.0,  n: 0.5 },
+];
+const NAMES = { "5P": "five-parameter", GC: "generalized Casson", GB: "generalized Bingham", T0: "no yield stress",
+                HC: "Heinz–Casson", HB: "Herschel–Bulkley", MB: "modified Bingham", CTS: "Caggioni et al." };
+
+function resolveOpts(opts) {
+  if (typeof opts === "number") return { mLo: M_LO, mHi: M_HI, mNeg: M_NEG, nLo: N_LO, nHi: N_HI, aLo: A_LO, aHi: A_HI, edge: EDGE, keepEdge: false, allowCY: true, nm: opts, ngrid: 600 };
+  const o = opts || {};
+  return {
+    mLo: o.mLo !== undefined ? +o.mLo : M_LO,
+    mHi: o.mHi !== undefined ? +o.mHi : M_HI,
+    mNeg: o.mNeg || M_NEG,
+    nLo: o.nLo !== undefined ? +o.nLo : N_LO,
+    nHi: o.nHi !== undefined ? +o.nHi : N_HI,
+    aLo: o.aLo !== undefined ? +o.aLo : A_LO,
+    aHi: o.aHi !== undefined ? +o.aHi : A_HI,
+    edge: o.edge !== undefined ? +o.edge : EDGE,
+    keepEdge: Boolean(o.keepEdge),
+    allowCY: o.allowCY !== undefined ? Boolean(o.allowCY) : true,
+    nm: o.nm !== undefined ? Math.max(5, Math.round(+o.nm)) : 77,
+    ngrid: o.ngrid !== undefined ? Math.max(50, Math.round(+o.ngrid)) : 600,
+  };
+}
+
+function modelsFor(opts) {
+  const o = resolveOpts(opts);
+  const customM = o.mLo !== M_LO || o.mHi !== M_HI || o.mNeg !== M_NEG;
+  return MODELS.filter(s => o.allowCY || !s.nFromM).map(s => {
+    if (!customM || s.m !== null) return s;
+    return Object.assign({}, s, { mRange: s.nFromM ? o.mNeg.slice() : [o.mLo, o.mHi] });
+  });
+}
+
+const tau5p = (g, tau0, mup, K, m, n) => {
+  const t1 = tau0 > 0 && m > 0 ? Math.pow(tau0, m) : 0;
+  const t2 = mup > 0 ? Math.pow(mup * g, m) : 0;
+  const t3 = K > 0 ? K * Math.pow(g, n) : 0;
+  return Math.pow(t1 + t2 + t3, 1 / m);
+};
+const tauCY0 = (g, eta0, lam, a, ncy) => eta0 * g * Math.pow(1 + Math.pow(lam * g, a), (ncy - 1) / a);
+
+/* ------------------------------------------------------------ linear algebra --- */
+function det(A) {
+  const n = A.length, M = A.map(r => r.slice());
+  let d = 1;
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (M[p][c] === 0) return 0;
+    if (p !== c) { const t = M[p]; M[p] = M[c]; M[c] = t; d = -d; }
+    d *= M[c][c];
+    for (let r = c + 1; r < n; r++) {
+      const f = M[r][c] / M[c][c];
+      if (f !== 0) for (let j = c; j < n; j++) M[r][j] -= f * M[c][j];
+    }
+  }
+  return d;
+}
+
+function lstsq(cols, b) {
+  const k = cols.length, N = b.length, A = cols.map(c => Float64Array.from(c)), y = Float64Array.from(b);
+  const perm = [...Array(k).keys()], diag = new Array(k).fill(0);
+  let rank = k, rmax = 0;
+  for (let j = 0; j < k; j++) {
+    let best = j, bn = -1;
+    for (let q = j; q < k; q++) { let s = 0; for (let i = j; i < N; i++) s += A[q][i] * A[q][i]; if (s > bn) { bn = s; best = q; } }
+    if (best !== j) { [A[j], A[best]] = [A[best], A[j]]; [perm[j], perm[best]] = [perm[best], perm[j]]; }
+    let nrm = 0; for (let i = j; i < N; i++) nrm += A[j][i] * A[j][i]; nrm = Math.sqrt(nrm);
+    if (j === 0) rmax = nrm;
+    if (nrm <= 1e-13 * Math.max(N, k) * rmax || nrm === 0) { rank = j; break; }
+    const alpha = A[j][j] > 0 ? -nrm : nrm, v = new Float64Array(N);
+    for (let i = j; i < N; i++) v[i] = A[j][i]; v[j] -= alpha;
+    let vv = 0; for (let i = j; i < N; i++) vv += v[i] * v[i];
+    if (vv > 0) {
+      for (let q = j; q < k; q++) { let s = 0; for (let i = j; i < N; i++) s += v[i] * A[q][i]; s = 2 * s / vv; for (let i = j; i < N; i++) A[q][i] -= s * v[i]; }
+      let s = 0; for (let i = j; i < N; i++) s += v[i] * y[i]; s = 2 * s / vv; for (let i = j; i < N; i++) y[i] -= s * v[i];
+    }
+    diag[j] = A[j][j];
+  }
+  const z = new Array(k).fill(0);
+  for (let j = rank - 1; j >= 0; j--) { let s = y[j]; for (let q = j + 1; q < rank; q++) s -= A[q][j] * z[q]; z[j] = s / A[j][j]; }
+  const x = new Array(k).fill(0); for (let j = 0; j < k; j++) x[perm[j]] = z[j];
+  return x;
+}
+
+function solve(M, r) {
+  const n = r.length, A = M.map((row, i) => [...row, r[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let q = c + 1; q < n; q++) if (Math.abs(A[q][c]) > Math.abs(A[p][c])) p = q;
+    [A[p], A[c]] = [A[c], A[p]];
+    if (A[c][c] === 0) return null;
+    for (let q = c + 1; q < n; q++) { const f = A[q][c] / A[c][c]; for (let j = c; j <= n; j++) A[q][j] -= f * A[c][j]; }
+  }
+  const x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) { let s = A[i][n]; for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i]; }
+  return x.every(Number.isFinite) ? x : null;
+}
+
+function brent(f, a, b, xtol = 1e-14, maxIter = 200) {
+  let fa = f(a), fb = f(b);
+  if (fa === 0) return a; if (fb === 0) return b;
+  if (fa * fb > 0) return null;
+  let c = a, fc = fa, d = b - a, e = d;
+  for (let it = 0; it < maxIter; it++) {
+    if (fb * fc > 0) { c = a; fc = fa; d = b - a; e = d; }
+    if (Math.abs(fc) < Math.abs(fb)) { a = b; b = c; c = a; fa = fb; fb = fc; fc = fa; }
+    const tol = 2 * 2.2e-16 * Math.abs(b) + 0.5 * xtol, m = 0.5 * (c - b);
+    if (Math.abs(m) <= tol || fb === 0) return b;
+    if (Math.abs(e) >= tol && Math.abs(fa) > Math.abs(fb)) {
+      let p, q, r; const s = fb / fa;
+      if (a === c) { p = 2 * m * s; q = 1 - s; }
+      else { q = fa / fc; r = fb / fc; p = s * (2 * m * q * (q - r) - (b - a) * (r - 1)); q = (q - 1) * (r - 1) * (s - 1); }
+      if (p > 0) q = -q; else p = -p;
+      if (2 * p < Math.min(3 * m * q - Math.abs(tol * q), Math.abs(e * q))) { e = d; d = p / q; } else { d = m; e = d; }
+    } else { d = m; e = d; }
+    a = b; fa = fb;
+    b += Math.abs(d) > tol ? d : (m > 0 ? tol : -tol);
+    fb = f(b);
+  }
+  return b;
+}
+
+/* ------------------------------------------------------------- determinant --- */
+function detF(D, y, w, m, n, terms) {
+  const { X, L } = D, N = X.length, k = terms.length, Xm = D.pow(m);
+  const phi = terms.map(t => t === "1" ? null : t === "m" ? Xm : null);
+  const Xn = new Float64Array(N); for (let i = 0; i < N; i++) Xn[i] = Math.exp(n * L[i]);
+  const col = j => terms[j] === "1" ? null : terms[j] === "m" ? phi[j] : Xn;
+  const M = Array.from({ length: k + 1 }, () => new Array(k + 1).fill(0));
+  for (let i = 0; i < N; i++) {
+    const v = new Array(k);
+    for (let j = 0; j < k; j++) { const c = col(j); v[j] = c ? c[i] : 1; }
+    const psi = Xn[i] * L[i], wi = w[i], yi = y[i];
+    for (let a = 0; a < k; a++) {
+      const wa = wi * v[a];
+      for (let b = 0; b < k; b++) M[a][b] += wa * v[b];
+      M[a][k] -= wa * yi; M[k][a] += wa * psi;
+    }
+    M[k][k] -= psi * wi * yi;
+  }
+  return det(M);
+}
+
+function nRoots(D, y, w, m, spec, ngrid = 600, margin = 0.02, o = null) {
+  const nLo = o ? o.nLo : N_LO, nHi = o ? o.nHi : N_HI, aLo = o ? o.aLo : A_LO, aHi = o ? o.aHi : A_HI;
+  const ns = [], lo = spec.nFromM ? m + aLo : nLo, hi = spec.nFromM ? m + aHi : nHi;
+  for (let i = 0; i < ngrid; i++) ns.push(lo + (hi - lo) * i / (ngrid - 1));
+  const keep = ns.map(n => (!spec.terms.includes("m") || Math.abs(n - m) > margin) && (!spec.terms.includes("1") || Math.abs(n) > margin));
+  const F = ns.map(n => detF(D, y, w, m, n, spec.terms));
+  const roots = [];
+  for (let i = 0; i < ngrid - 1; i++) {
+    if (keep[i] && keep[i + 1] && F[i] * F[i + 1] < 0) {
+      const f = n => detF(D, y, w, m, n, spec.terms);
+      if (f(ns[i]) * f(ns[i + 1]) < 0) { const r = brent(f, ns[i], ns[i + 1]); if (r !== null) roots.push(r); }
+    }
+  }
+  return roots;
+}
+
+function detCurve(gd, tau, spec, m, ns) {
+  let tUse = tau;
+  const tScale = Math.sqrt(Math.min(...tau) * Math.max(...tau));
+  if (isFinite(tScale) && tScale > 0 && (tScale < 1e-12 || tScale > 1e12)) tUse = Float64Array.from(tau, t => t / tScale);
+  const D = prepare(gd), y = Float64Array.from(tUse, t => Math.pow(t, m)), w = Float64Array.from(y, v => 1 / (m * v) ** 2);
+  return ns.map(n => detF(D, y, w, m, n, spec.terms));
+}
+
+/* ------------------------------------------------------------ the residual --- */
+function layout(spec, o = null) {
+  const nLo = o ? o.nLo : N_LO, nHi = o ? o.nHi : N_HI, aLo = o ? o.aLo : A_LO, aHi = o ? o.aHi : A_HI;
+  const k = spec.terms.length, lo = new Array(k).fill(0), hi = new Array(k).fill(Infinity);
+  const freeM = spec.m === null, freeN = spec.terms.includes("n") && spec.n === null;
+  if (freeM) { lo.push(spec.mRange[0]); hi.push(spec.mRange[1]); }
+  if (freeN) { lo.push(spec.nFromM ? aLo : nLo); hi.push(spec.nFromM ? aHi : nHi); }
+  return { freeM, freeN, lo, hi };
+}
+function unpack(p, spec, mFixed) {
+  const k = spec.terms.length, c = p.slice(0, k); let i = k, m, n;
+  if (spec.m !== null) m = spec.m; else if (mFixed !== undefined && mFixed !== null) m = mFixed; else m = p[i++];
+  if (!spec.terms.includes("n")) n = spec.key === "HC" ? m : null;
+  else if (spec.n !== null && spec.n !== undefined) n = spec.n;
+  else n = spec.nFromM ? m + p[i] : p[i];
+  return { c, m, n, im: (spec.m === null && (mFixed === undefined || mFixed === null)) ? k : -1, inn: (spec.terms.includes("n") && spec.n === null) ? i : -1 };
+}
+function residual(p, spec, D, tau, mFixed, jac) {
+  const { c, m, n, im, inn } = unpack(p, spec, mFixed), { X, L } = D, N = X.length, P = p.length, T = spec.terms;
+  const r = new Float64Array(N), J = jac ? Array.from({ length: N }, () => new Float64Array(P)) : null;
+  if (Math.abs(m) < 1e-8) { r.fill(1e3); return { r, J: J && J.map(() => new Float64Array(P)) }; }
+  for (let i = 0; i < N; i++) {
+    let base = 0, dbm = 0, dbn = 0;
+    const v = new Array(T.length);
+    for (let j = 0; j < T.length; j++) {
+      const t = T[j];
+      v[j] = t === "1" ? 1 : t === "m" ? Math.exp(m * L[i]) : Math.exp(n * L[i]);
+      base += c[j] * v[j];
+      if (t === "m") dbm += c[j] * v[j] * L[i];
+      if (t === "n") { dbn += c[j] * v[j] * L[i]; if (spec.nFromM) dbm += c[j] * v[j] * L[i]; }
+    }
+    if (!(base > 0) || !isFinite(base)) { r.fill(1e3); return { r, J: J && J.map(() => new Float64Array(P)) }; }
+    const s = Math.exp(Math.log(base) / m) / tau[i];
+    r[i] = isFinite(s) ? s - 1 : 1e3;
+    if (J) {
+      for (let j = 0; j < T.length; j++) J[i][j] = s * v[j] / (m * base);
+      if (im >= 0) J[i][im] = s * (-Math.log(base) / (m * m) + dbm / (m * base));
+      if (inn >= 0) J[i][inn] = s * dbn / (m * base);
+    }
+  }
+  return { r, J };
+}
+
+function lsq(fun, p0, lo, hi, { maxIter = 100, ftol = 1e-10, xtol = 1e-10 } = {}) {
+  const P = p0.length, clip = p => p.map((v, i) => Math.min(hi[i], Math.max(lo[i], v)));
+  let p = clip(p0), { r, J } = fun(p, true), S = dot(r, r), lam = 1e-3, nfev = 1;
+  for (let it = 0; it < maxIter; it++) {
+    const N = r.length, g = new Array(P).fill(0), H = Array.from({ length: P }, () => new Array(P).fill(0));
+    for (let i = 0; i < N; i++) { const Ji = J[i]; for (let a = 0; a < P; a++) { g[a] += Ji[a] * r[i]; for (let b = a; b < P; b++) H[a][b] += Ji[a] * Ji[b]; } }
+    for (let a = 0; a < P; a++) for (let b = 0; b < a; b++) H[a][b] = H[b][a];
+    const free = [...Array(P).keys()].filter(a => !((p[a] <= lo[a] && g[a] > 0) || (p[a] >= hi[a] && g[a] < 0)) && H[a][a] > 0);
+    if (!free.length) break;
+    let gmax = 0; for (const a of free) gmax = Math.max(gmax, Math.abs(g[a]) / Math.sqrt(H[a][a]));
+    if (gmax <= 1e-15 * Math.max(1e-300, Math.sqrt(S))) break;
+    let accepted = false, small = false;
+    for (let tries = 0; tries < 30; tries++) {
+      const A = free.map(a => free.map(b => H[a][b] + (a === b ? lam * H[a][a] : 0))), rhs = free.map(a => -g[a]);
+      const d = solve(A, rhs);
+      if (!d) { lam *= 10; continue; }
+      const q = p.slice(); free.forEach((a, j) => { q[a] += d[j]; });
+      const qc = clip(q), res = fun(qc, true); nfev++;
+      const Sq = dot(res.r, res.r);
+      let step = 0, nrm = 0; for (let a = 0; a < P; a++) { step += (qc[a] - p[a]) ** 2; nrm += p[a] ** 2; }
+      if (Sq < S) {
+        const dec = S - Sq; p = qc; r = res.r; J = res.J; S = Sq; lam = Math.max(lam / 5, 1e-12); accepted = true;
+        small = dec <= ftol * S || Math.sqrt(step) <= xtol * (xtol + Math.sqrt(nrm));
+        break;
+      }
+      lam *= 4;
+      if (Math.sqrt(step) <= 1e-16 * (1e-16 + Math.sqrt(nrm))) { small = true; break; }
+    }
+    if (!accepted || small) break;
+  }
+  return { p, S, nfev };
+}
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+
+/* ------------------------------------------------------------- one member --- */
+function prepare(gd) {
+  const N = gd.length, x0 = Math.sqrt(Math.min(...gd) * Math.max(...gd));
+  const X = Float64Array.from(gd, g => g / x0), L = Float64Array.from(X, Math.log);
+  const cache = new Map();
+  const pow = e => { if (!cache.has(e)) cache.set(e, Float64Array.from(L, l => Math.exp(e * l))); return cache.get(e); };
+  return { N, x0, X, L, pow };
+}
+
+function candidatesAtM(D, tau, spec, m, out, o = null) {
+  const y = Float64Array.from(tau, t => Math.pow(t, m)), w = Float64Array.from(y, v => 1 / (m * v) ** 2), sw = Float64Array.from(w, Math.sqrt);
+  const { freeM, freeN, lo, hi } = layout(spec, o), k = spec.terms.length;
+  const ns = freeN ? nRoots(D, y, w, m, spec, o ? o.ngrid : 600, 0.02, o) : [spec.n === undefined ? null : spec.n];
+  const loM = freeM ? lo.filter((_, i) => i !== k) : lo, hiM = freeM ? hi.filter((_, i) => i !== k) : hi;
+  for (const n of ns) {
+    const nn = n === null ? m : n;
+    const cols = spec.terms.map(t => Float64Array.from(D.L, (l, i) => (t === "1" ? 1 : Math.exp((t === "m" ? m : nn) * l)) * sw[i]));
+    const c = lstsq(cols, Float64Array.from(y, (v, i) => v * sw[i]));
+    const q0 = c.map(v => Math.max(v, 0));
+    if (freeN) q0.push(spec.nFromM ? n - m : n);
+    const s = lsq((p, j) => residual(p, spec, D, tau, freeM ? m : null, j), q0, loM, hiM, { maxIter: 60, ftol: 1e-9, xtol: 1e-9 });
+    out.push({ S: s.S, q: s.p });
+  }
+}
+
+function fitModel(gd, tau, spec, opts) {
+  const hasOpts = opts !== undefined && opts !== null;
+  const o = hasOpts ? resolveOpts(opts) : null;
+  const nm = o ? o.nm : 77;
+  let tUse = tau, tScale = Math.sqrt(Math.min(...tau) * Math.max(...tau));
+  if (!isFinite(tScale) || tScale <= 0 || (tScale >= 1e-12 && tScale <= 1e12)) tScale = 1;
+  else tUse = Float64Array.from(tau, t => t / tScale);
+  const D = prepare(gd), { freeM, lo, hi } = layout(spec, o), k = spec.terms.length;
+  const mGrid = freeM ? Array.from({ length: nm }, (_, j) => spec.mRange[0] + (spec.mRange[1] - spec.mRange[0]) * j / (nm - 1)) : [spec.m];
+  const prof = new Array(mGrid.length).fill(Infinity), cand = new Array(mGrid.length).fill(null);
+  mGrid.forEach((m, j) => {
+    const list = []; candidatesAtM(D, tUse, spec, m, list, o);
+    for (const { S, q } of list) if (S < prof[j]) { prof[j] = S; cand[j] = q; }
+  });
+  const pmin = Math.min(...prof);
+  if (!isFinite(pmin) || pmin >= 1e3 * tUse.length) return null;
+  const polish = p0 => lsq((p, j) => residual(p, spec, D, tUse, null, j), p0, lo, hi, { maxIter: 500, ftol: 1e-15, xtol: 1e-15 });
+  let best = null;
+  if (freeM) {
+    let idx = [];
+    for (let j = 0; j < mGrid.length; j++) if (isFinite(prof[j]) && (j === 0 || prof[j] <= prof[j - 1]) && (j === mGrid.length - 1 || prof[j] <= prof[j + 1])) idx.push(j);
+    idx = idx.sort((a, b) => prof[a] - prof[b]).slice(0, 3);
+    for (const j of idx) {
+      const q = cand[j], p0 = [...q.slice(0, k), mGrid[j], ...q.slice(k)];
+      const s = polish(p0); if (!best || s.S < best.S) best = s;
+    }
+  } else {
+    const j = prof.indexOf(pmin); best = polish(cand[j]);
+  }
+  const out = natural(best.p, spec, D.x0, best.S, gd.length, mGrid, prof, o);
+  if (tScale !== 1 && out) {
+    const sm = Math.pow(tScale, out.m);
+    out.tau0 *= tScale; out.mu_p *= tScale; out.K *= sm;
+    out.A *= sm; out.B *= sm; out.C *= sm;
+    if (out.cy) out.cy.eta0 = out.mu_p;
+  }
+  return out;
+}
+
+const aicc = (S, N, k) => { const kk = k + 1; return N * Math.log(Math.max(S / N, 1e-32)) + 2 * kk + 2 * kk * (kk + 1) / (N - kk - 1); };
+
+function natural(p, spec, x0, S, N, mGrid, prof, o = null) {
+  const nLo = o ? o.nLo : N_LO, nHi = o ? o.nHi : N_HI, edge = o ? o.edge : EDGE;
+  const { c, m, n } = unpack(p, spec), coef = {};
+  spec.terms.forEach((t, j) => { coef[t] = c[j]; });
+  const A = coef["1"] || 0, B = (coef["m"] || 0) * Math.pow(x0, -m);
+  let C = spec.terms.includes("n") ? coef["n"] * Math.pow(x0, -n) : 0;
+  let tau0 = A > 0 ? Math.pow(A, 1 / m) : 0, mup = B > 0 ? Math.pow(B, 1 / m) : 0;
+  if (!isFinite(tau0)) tau0 = NaN; if (!isFinite(mup)) mup = NaN;
+  const flags = [], freeN = spec.terms.includes("n") && spec.n === null;
+  if (freeN && !spec.nFromM && n < nLo + edge) flags.push("n->0");
+  if (freeN && spec.terms.includes("m") && Math.abs(n - m) < edge) flags.push("n~m");
+  const big = Math.max(...c.map(Math.abs)) || 1;
+  for (const [t, name] of [["1", "tau0"], ["m", "mu_p"], ["n", "K"]]) if (t in coef && coef[t] <= 1e-9 * big) flags.push(name + "=0");
+  if (flags.includes("tau0=0")) tau0 = 0;
+  if (flags.includes("mu_p=0")) mup = 0;
+  if (flags.includes("K=0")) C = 0;
+  if (spec.m === null && Math.min(Math.abs(m - spec.mRange[0]), Math.abs(m - spec.mRange[1])) < 1e-6) flags.push("m at bound");
+  if (freeN && !spec.nFromM && Math.abs(n - nHi) < 1e-6) flags.push("n at bound");
+  const out = { model: spec.key, label: spec.label, k: spec.k, N, S, rms: Math.sqrt(S / N), AICc: aicc(S, N, spec.k), tau0, mu_p: mup, K: C,
+                m, n: n === null ? NaN : n, A, B, C, flags: flags.join(" "), mGrid, prof, cy: null };
+  if (m < 0 && B > 0 && C > 0 && !flags.includes("mu_p=0") && !flags.includes("K=0")) {
+    const a = n - m; out.cy = { eta0: mup, lam: Math.pow(C / B, 1 / a), a, ncy: 1 + a / m };
+  }
+  if (m < 0 && C > 0 && !flags.includes("K=0") && (n / m) < 0) {
+    out.flags = flags.concat(["non-monotone"]).join(" ");
+  }
+  return out;
+}
+
+const onEdge = f => f.flags.includes("n->0") || f.flags.includes("n~m");
+
+function predict(f, g) {
+  let y = f.A + f.B * Math.pow(g, f.m);
+  if (isFinite(f.n) && f.C > 0) y += f.C * Math.pow(g, f.n);
+  return Math.pow(y, 1 / f.m);
+}
+
+/* rank fitted members with and without the edge rule and raise the ambiguity flag */
+function rank(fits, opts) {
+  const keepEdge = Boolean(opts && opts.keepEdge);
+  let ranked = keepEdge ? fits.slice() : fits.filter(f => !onEdge(f));
+  if (!ranked.length) ranked = fits.slice();
+  const amin = Math.min(...ranked.map(f => f.AICc)), wsum = ranked.reduce((s, f) => s + Math.exp(-0.5 * (f.AICc - amin)), 0);
+  for (const f of fits) {
+    f.excluded = !ranked.includes(f); f.dAICc = f.AICc - amin;
+    f.weight = f.excluded ? NaN : Math.exp(-0.5 * f.dAICc) / wsum;
+  }
+  fits.sort((a, b) => a.AICc - b.AICc); ranked.sort((a, b) => a.AICc - b.AICc);
+  const winner = ranked[0], unscreened = fits[0];
+  let screenedBest = fits.find(f => !onEdge(f)) || fits[0];
+  const flag = unscreened.flags.includes("n->0") && unscreened.tau0 === 0 && screenedBest.tau0 > 0;
+  return { fits, ranked, winner, unscreened, flag, close: ranked.filter(f => f.dAICc < 2) };
+}
+function keepBest(best, r) { if (r && (!best[r.model] || r.S < best[r.model].S)) best[r.model] = r; }
+function analyze(gd, tau, opts) {
+  const best = {};
+  const specs = opts ? modelsFor(opts) : MODELS;
+  for (const spec of specs) keepBest(best, fitModel(gd, tau, spec, opts));
+  return rank(Object.values(best), opts);
+}
+
+/* steady laminar pipe flow, Rabinowitsch-Mooney: 4Q/(pi R^3) at wall stresses tw */
+function pipeFlow(f, tw, nGrid = 200001, g0 = 1e-14, g1 = 1e4) {
+  if (!tw.length) return [];
+  const twMax = Math.max(...tw), perDecade = (nGrid - 1) / Math.log(g1 / g0);
+  let tHi = predict(f, g1);
+  while (g1 < 1e30 && tHi < twMax) {
+    const tNext = predict(f, 100 * g1);
+    if (!isFinite(tNext)) break;
+    g1 *= 100;
+    if (tNext <= tHi) break;
+    tHi = tNext;
+  }
+  nGrid = Math.round(perDecade * Math.log(g1 / g0)) + 1;
+  const lg0 = Math.log(g0), dl = (Math.log(g1) - lg0) / (nGrid - 1);
+  const t = new Float64Array(nGrid), gs = new Float64Array(nGrid), I = new Float64Array(nGrid);
+  let last = nGrid - 1;
+  for (let i = 0; i < nGrid; i++) {
+    gs[i] = Math.exp(lg0 + i * dl); t[i] = predict(f, gs[i]);
+    if (i && (t[i] < t[i - 1] || !isFinite(t[i]) || t[i] > 1e100)) { last = i - 1; break; }
+    if (i) I[i] = I[i - 1] + 0.5 * (t[i - 1] * t[i - 1] * gs[i - 1] + t[i] * t[i] * gs[i]) * (t[i] - t[i - 1]);
+  }
+  return tw.map(w => {
+    if (!(t[0] <= w)) return 0;
+    if (w > t[last]) return NaN;
+    let lo = 0, hi = last;
+    if (t[hi] <= w) lo = hi;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t[mid] <= w) lo = mid; else hi = mid; }
+    let J = I[lo];
+    if (lo < last && t[lo + 1] > t[lo]) {
+      const gw = gs[lo] + (gs[lo + 1] - gs[lo]) * (w - t[lo]) / (t[lo + 1] - t[lo]);
+      J += 0.5 * (t[lo] * t[lo] * gs[lo] + w * w * gw) * (w - t[lo]);
+    }
+    return 4 * J / (w * w * w);
+  });
+}
+
+/* radial velocity profile u(r)/U against xi = r/R in [0, 1] at wall stress twVal */
+function pipeVelocityProfile(f, twVal, nGrid = 40001, g0 = 1e-14, g1 = 1e4) {
+  const tauY = (f.m > 0 && f.tau0 > 0 && isFinite(f.tau0)) ? f.tau0 : 0;
+  if (!(twVal > 0) || !isFinite(twVal) || twVal <= tauY * (1 + 1e-12)) {
+    return { flowing: false, tw: twVal, gdotApp: 0, gdotWall: 0, plugRatio: 1, xi: [0, 1], uOverU: [0, 0] };
+  }
+  const perDecade = (nGrid - 1) / Math.log(g1 / g0);
+  let tHi = predict(f, g1);
+  while (g1 < 1e30 && tHi < twVal) {
+    const tNext = predict(f, 100 * g1);
+    if (!isFinite(tNext)) break;
+    g1 *= 100;
+    if (tNext <= tHi) break;
+    tHi = tNext;
+  }
+  nGrid = Math.round(perDecade * Math.log(g1 / g0)) + 1;
+  const lg0 = Math.log(g0), dl = (Math.log(g1) - lg0) / (nGrid - 1);
+  const t = new Float64Array(nGrid), gs = new Float64Array(nGrid), I1 = new Float64Array(nGrid), I2 = new Float64Array(nGrid);
+  let last = nGrid - 1;
+  for (let i = 0; i < nGrid; i++) {
+    gs[i] = Math.exp(lg0 + i * dl); t[i] = predict(f, gs[i]);
+    if (i && (t[i] < t[i - 1] || !isFinite(t[i]) || t[i] > 1e100)) { last = i - 1; break; }
+    if (i === 0) {
+      const tb = tauY > 0 ? Math.min(tauY, t[0]) : 0;
+      if (t[0] > tb) { I1[0] = 0.5 * gs[0] * (t[0] - tb); I2[0] = 0.5 * t[0] * t[0] * gs[0] * (t[0] - tb); }
+    } else {
+      const dt = t[i] - t[i - 1];
+      I1[i] = I1[i - 1] + 0.5 * (gs[i - 1] + gs[i]) * dt;
+      I2[i] = I2[i - 1] + 0.5 * (t[i - 1] * t[i - 1] * gs[i - 1] + t[i] * t[i] * gs[i]) * dt;
+    }
+  }
+  if (twVal > t[last]) return { flowing: false, unreachable: true, tw: twVal, gdotApp: NaN, gdotWall: NaN, plugRatio: 0, xi: [], uOverU: [] };
+  const tb = tauY > 0 ? Math.min(tauY, t[0]) : 0;
+  const evalAt = sig => {
+    if (sig <= tb) return { j1: 0, j2: 0, g: 0 };
+    if (sig <= t[0]) {
+      const fr = t[0] > tb ? (sig - tb) / (t[0] - tb) : 0, g = gs[0] * fr;
+      return { j1: 0.5 * g * (sig - tb), j2: 0.5 * sig * sig * g * (sig - tb), g };
+    }
+    let lo = 0, hi = last;
+    if (t[hi] <= sig) lo = hi;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t[mid] <= sig) lo = mid; else hi = mid; }
+    const g = (lo < last && t[lo + 1] > t[lo]) ? gs[lo] + (gs[lo + 1] - gs[lo]) * (sig - t[lo]) / (t[lo + 1] - t[lo]) : gs[lo];
+    const dt = sig - t[lo];
+    return {
+      j1: I1[lo] + 0.5 * (gs[lo] + g) * dt,
+      j2: I2[lo] + 0.5 * (t[lo] * t[lo] * gs[lo] + sig * sig * g) * dt,
+      g,
+    };
+  };
+  const W = evalAt(twVal);
+  if (!(W.j2 > 0)) return { flowing: false, tw: twVal, gdotApp: 0, gdotWall: 0, plugRatio: 1, xi: [0, 1], uOverU: [0, 0] };
+  const plugRatio = tauY > 0 ? Math.min(1, Math.max(0, tauY / twVal)) : 0;
+  const xi = [];
+  if (plugRatio > 0) xi.push(0);
+  for (let k = 0; k <= 100; k++) xi.push(plugRatio + (1 - plugRatio) * k / 100);
+  const uOverU = xi.map(x => {
+    if (x <= plugRatio) return Math.max(0, (twVal * twVal * W.j1) / W.j2);
+    if (x >= 1) return 0;
+    const j1x = evalAt(twVal * x).j1;
+    return Math.max(0, (twVal * twVal * (W.j1 - j1x)) / W.j2);
+  });
+  return { flowing: true, tw: twVal, gdotApp: 4 * W.j2 / (twVal * twVal * twVal), gdotWall: W.g, plugRatio, xi, uOverU };
+}
+
+function pipeEngineering(gdotApp, twVal, { D_mm = 25, L_m = 10, rho = 1000 } = {}) {
+  const R_m = 0.0005 * D_mm;
+  const dp_Pa = R_m > 0 ? 2 * L_m * twVal / R_m : NaN;
+  const U_m_s = (isFinite(gdotApp) && gdotApp > 0) ? 0.25 * R_m * gdotApp : 0;
+  const Q_m3_s = Math.PI * R_m * R_m * U_m_s;
+  const Re_eff = (twVal > 0 && U_m_s > 0) ? (8 * rho * U_m_s * U_m_s / twVal) : 0;
+  return { R_m, dp_Pa, dp_kPa: dp_Pa / 1000, U_m_s, Q_m3_s, Q_L_min: Q_m3_s * 60000, Re_eff, turbulentWarning: Re_eff > 2100 };
+}
+
+/* ------------------------------------------------ crossovers & diagnostics --- */
+function crossovers(f) {
+  const has1 = f.A > 0 && f.m > 0, hasM = f.B > 0, hasN = isFinite(f.n) && f.C > 0;
+  const gK = (has1 && hasN && Math.abs(f.n) > 1e-12) ? Math.pow(f.A / f.C, 1 / f.n) : NaN;
+  const gMu = (has1 && hasM) ? Math.pow(f.A / f.B, 1 / f.m) : NaN;
+  const gMuK = (hasM && hasN && Math.abs(f.m - f.n) > 1e-12) ? Math.pow(f.C / f.B, 1 / (f.m - f.n)) : NaN;
+  const sepDecades = (isFinite(gK) && isFinite(gMuK) && gK > 0 && gMuK > 0) ? Math.log10(gMuK / gK) : NaN;
+  return { gK, gMu, gMuK, sepDecades };
+}
+
+function termShares(f, gdGrid) {
+  return gdGrid.map(g => {
+    const t1 = (f.A > 0 && f.m > 0) ? f.A : 0;
+    const t2 = f.B > 0 ? f.B * Math.pow(g, f.m) : 0;
+    const t3 = (isFinite(f.n) && f.C > 0) ? f.C * Math.pow(g, f.n) : 0;
+    const y = t1 + t2 + t3 || 1;
+    const w1 = t1 / y, w2 = t2 / y, w3 = t3 / y;
+    const pn = isFinite(f.n) ? f.n : 0;
+    const meanP = f.m * w2 + pn * w3;
+    const slope = meanP / f.m;
+    const curv = (f.m * f.m * w2 + pn * pn * w3 - meanP * meanP) / f.m;
+    return { g, w1, w2, w3, slope, curv };
+  });
+}
+
+/* F_{1, nu; 0.95} = t_{0.975, nu}^2 exact table for nu <= 12 + 4-term Cornish-Fisher */
+const F95_EXACT = [NaN, 161.4476388, 18.5128205, 10.1279645, 7.7086474, 6.6078910, 5.9873776, 5.5914479, 5.3176551, 5.1173550, 4.9646027, 4.8443357, 4.7472253];
+function fCrit95(nu) {
+  if (!(nu >= 1)) return NaN;
+  const n = Math.round(nu);
+  if (n <= 12) return F95_EXACT[n];
+  const z = 1.959963984540054, z2 = z * z, z3 = z2 * z, z5 = z3 * z2, z7 = z5 * z2, z9 = z7 * z2;
+  const t = z + (z3 + z) / (4 * nu) + (5 * z5 + 16 * z3 + 3 * z) / (96 * nu * nu)
+            + (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * nu * nu * nu)
+            + (79 * z9 + 776 * z7 + 1482 * z5 - 1920 * z3 - 945 * z) / (92160 * Math.pow(nu, 4));
+  return t * t;
+}
+
+function profileCI(f) {
+  if (!f || !f.mGrid || f.mGrid.length < 2 || !(f.N > f.k)) return null;
+  const nu = f.N - f.k, ratio = 1 + fCrit95(nu) / nu, target = Math.max(f.S, 1e-32 * f.N) * ratio;
+  const pts = f.mGrid.map((m, j) => ({ m, s: f.prof[j] }));
+  if (isFinite(f.m) && isFinite(f.S) && !pts.some(p => Math.abs(p.m - f.m) < 1e-12 && p.s <= f.S)) {
+    pts.push({ m: f.m, s: f.S });
+  }
+  pts.sort((a, b) => a.m - b.m);
+  let jMin = -1;
+  for (let j = 0; j < pts.length; j++) if (isFinite(pts[j].s) && (jMin < 0 || pts[j].s < pts[jMin].s)) jMin = j;
+  if (jMin < 0 || pts[jMin].s > target) return null;
+  let lo = pts[0].m, loOpen = isFinite(pts[0].s) && pts[0].s <= target;
+  for (let j = jMin; j > 0; j--) {
+    if (!(pts[j - 1].s <= target) && pts[j].s <= target) {
+      const t = isFinite(pts[j - 1].s) ? (target - pts[j].s) / (pts[j - 1].s - pts[j].s) : 0;
+      lo = pts[j].m + t * (pts[j - 1].m - pts[j].m);
+      loOpen = false;
+      break;
+    }
+  }
+  const last = pts.length - 1;
+  let hi = pts[last].m, hiOpen = isFinite(pts[last].s) && pts[last].s <= target;
+  for (let j = jMin; j < last; j++) {
+    if (!(pts[j + 1].s <= target) && pts[j].s <= target) {
+      const t = isFinite(pts[j + 1].s) ? (target - pts[j].s) / (pts[j + 1].s - pts[j].s) : 0;
+      hi = pts[j].m + t * (pts[j + 1].m - pts[j].m);
+      hiOpen = false;
+      break;
+    }
+  }
+  return { lo, hi, loOpen, hiOpen, ratio, nu };
+}
+
+function nextMeasurement(R, gd, tau) {
+  const gMin = gd[0], gMax = gd[gd.length - 1], tMin = Math.min(...tau), w = R.winner, cx = crossovers(w);
+  const fmtG = v => (!isFinite(v) ? "–" : v >= 1e3 || v < 1e-2 ? v.toExponential(1) : Number(v.toPrecision(2)).toString());
+  if (R.flag) {
+    let gSplit = NaN;
+    for (let k = 1; k <= 240; k++) {
+      const g = gMin * Math.pow(10, -6 * k / 240);
+      const tW = predict(w, g), tU = predict(R.unscreened, g);
+      if (isFinite(tW) && isFinite(tU) && Math.abs(tW - tU) / Math.max(tW, tU) >= 0.10) { gSplit = g; break; }
+    }
+    return `Next-measurement guidance: the no-yield edge fit (${R.unscreened.model}, n = ${R.unscreened.n.toFixed(3)}) and ${w.model} (τ₀ = ${fmtG(w.tau0)} Pa) agree across [${fmtG(gMin)}, ${fmtG(gMax)}] s⁻¹.`
+      + (isFinite(gSplit) ? ` Their predicted stresses diverge by ≥10% below ${fmtG(gSplit)} s⁻¹ (at τ ≈ ${fmtG(predict(w, gSplit))} Pa): extend steady-shear data down toward ${fmtG(gSplit)} s⁻¹ if above your instrument's torque floor.` : " Extend steady-shear measurements to lower shear rates to separate a true yield plateau from a weak power law.");
+  }
+  const notes = [];
+  if (w.tau0 > 0 && tMin > 1.5 * w.tau0) {
+    let gTarget = NaN;
+    for (let k = 1; k <= 240; k++) {
+      const g = gMin * Math.pow(10, -6 * k / 240);
+      if (predict(w, g) <= 1.15 * w.tau0) { gTarget = g; break; }
+    }
+    notes.push(`Lowest measured stress (${fmtG(tMin)} Pa) is ${(tMin / w.tau0).toFixed(1)}× the fitted τ₀ (${fmtG(w.tau0)} Pa); extending down${isFinite(gTarget) ? ` toward ${fmtG(gTarget)} s⁻¹ (τ ≈ 1.15 τ₀)` : " to lower shear rates"} will anchor τ₀ directly rather than by extrapolation.`);
+  }
+  if (R.close.length > 1) {
+    let gLow = NaN, gHigh = NaN;
+    for (let k = 1; k <= 160; k++) {
+      const g = gMin * Math.pow(10, -4 * k / 160);
+      const vals = R.close.map(f => predict(f, g)).filter(isFinite);
+      if (vals.length > 1 && (Math.max(...vals) / Math.min(...vals) - 1) >= 0.05) { gLow = g; break; }
+    }
+    for (let k = 1; k <= 120; k++) {
+      const g = gMax * Math.pow(10, 3 * k / 120);
+      const vals = R.close.map(f => predict(f, g)).filter(isFinite);
+      if (vals.length > 1 && (Math.max(...vals) / Math.min(...vals) - 1) >= 0.05) { gHigh = g; break; }
+    }
+    const parts = [];
+    if (isFinite(gLow)) parts.push(`below ${fmtG(gLow)} s⁻¹`);
+    if (isFinite(gHigh)) parts.push(`above ${fmtG(gHigh)} s⁻¹`);
+    if (parts.length) notes.push(`Supported members (${R.close.map(f => f.model).join(", ")}) diverge by ≥5% ${parts.join(" and ")}.`);
+  }
+  if (!notes.length) {
+    const inside = [["γ̇_K", cx.gK], ["γ̇_μ", cx.gMu], ["γ̇_μK", cx.gMuK]].filter(([, v]) => isFinite(v) && v >= gMin && v <= gMax).map(([k, v]) => `${k} = ${fmtG(v)} s⁻¹`);
+    return `Window coverage: [${fmtG(gMin)}, ${fmtG(gMax)}] s⁻¹ resolves ${w.model} cleanly` + (inside.length ? ` and brackets ${inside.join(", ")}.` : ".");
+  }
+  return "Next-measurement guidance: " + notes.join(" ");
+}
+
+/* ------------------------------------------- PRNG, synthetic & perturbation --- */
+function mulberry32(seed) { return () => { let t = (seed += 0x6D2B79F5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gaussianPair(rand) { const u = 1 - rand(), v = rand(); const r = Math.sqrt(-2 * Math.log(u)); return [r * Math.cos(2 * Math.PI * v), r * Math.sin(2 * Math.PI * v)]; }
+function synthetic({ tau0, mup, K, m, n, gmin, decades, ppd, noise, seed }) {
+  const rand = mulberry32(seed | 0), N = Math.round(ppd * decades) + 1, gd = [], tau = [];
+  let cache = null;
+  for (let i = 0; i < N; i++) {
+    const g = gmin * Math.pow(10, decades * i / (N - 1));
+    let z; if (cache === null) { const q = gaussianPair(rand); z = q[0]; cache = q[1]; } else { z = cache; cache = null; }
+    gd.push(g); tau.push(tau5p(g, tau0, mup, K, m, n) * (1 + noise * z));
+  }
+  return { gd, tau };
+}
+
+function quantile(sorted, q) {
+  if (!sorted.length) return NaN;
+  const pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+function perturbCheck(gd, tau, { copies = 50, noisePct = 0.5, seed = 42, opts = null, onProgress = null } = {}) {
+  const rand = mulberry32(seed | 0), sigma = noisePct / 100;
+  let cache = null;
+  const nextZ = () => { if (cache === null) { const q = gaussianPair(rand); cache = q[1]; return q[0]; } const z = cache; cache = null; return z; };
+  const wins = {}, tau0Win = [], tau0Avg = [];
+  let flagCount = 0;
+  for (let b = 0; b < copies; b++) {
+    const tb = tau.map(t => t * Math.max(0.05, 1 + sigma * nextZ()));
+    const r = analyze(gd, tb, opts);
+    wins[r.winner.model] = (wins[r.winner.model] || 0) + 1;
+    if (r.flag) flagCount++;
+    if (isFinite(r.winner.tau0)) tau0Win.push(r.winner.tau0);
+    let avg = 0, wsum = 0;
+    for (const f of r.ranked) if (isFinite(f.weight) && isFinite(f.tau0)) { avg += f.weight * f.tau0; wsum += f.weight; }
+    if (wsum > 0) tau0Avg.push(avg / wsum);
+    if (onProgress) onProgress(b + 1, copies);
+  }
+  tau0Win.sort((a, b) => a - b);
+  tau0Avg.sort((a, b) => a - b);
+  return {
+    copies, noisePct, seed, wins, flagCount,
+    winStats: { p10: quantile(tau0Win, 0.1), p50: quantile(tau0Win, 0.5), p90: quantile(tau0Win, 0.9) },
+    avgStats: { p10: quantile(tau0Avg, 0.1), p50: quantile(tau0Avg, 0.5), p90: quantile(tau0Avg, 0.9) },
+  };
+}
+
+const LATEX_SPECIAL = {
+  "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#",
+  "_": "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}",
+};
+const LATEX_UNICODE = [
+  [/τ₀/g, "$\\tau_0$"], [/τ/g, "$\\tau$"], [/μₚ/g, "$\\mu_p$"], [/μ/g, "$\\mu$"],
+  [/η₀/g, "$\\eta_0$"], [/η∞/g, "$\\eta_\\infty$"], [/η/g, "$\\eta$"],
+  [/γ̇/g, "$\\dot{\\gamma}$"], [/γ/g, "$\\gamma$"], [/λ/g, "$\\lambda$"], [/Δ/g, "$\\Delta$"],
+  [/°C/g, "$^\\circ$C"], [/°/g, "$^\\circ$"], [/s⁻¹/g, "s$^{-1}$"], [/⁻¹/g, "$^{-1}$"],
+  [/×/g, "$\\times$"], [/≈/g, "$\\approx$"], [/≤/g, "$\\le$"], [/≥/g, "$\\ge$"], [/→/g, "$\\to$"],
+  [/—/g, "---"], [/–/g, "--"], [/−/g, "$-$"],
+];
+function escLatex(s) {
+  let out = String(s).replace(/[\\&%$#_{}~^]/g, ch => LATEX_SPECIAL[ch]);
+  for (const [re, rep] of LATEX_UNICODE) out = out.replace(re, () => rep);
+  return out;
+}
+
+function formatLatexTable(R, caption = "Start-free fit of the yield-stress model family.") {
+  const num = (v, d = 4) => (v === null || v === undefined || !isFinite(v) ? "--" : Number(v.toPrecision(d)).toString());
+  const lines = [
+    "\\begin{table}[htbp]",
+    "\\centering",
+    `\\caption{${escLatex(caption)}}`,
+    "\\begin{tabular}{lrrrrrrrrrl}",
+    "\\toprule",
+    "Member & $k$ & $\\Delta\\mathrm{AICc}$ & $w$ & RMS (\\%) & $\\tau_0$ (Pa) & $\\mu_p$ (Pa\\,s) & $K$ & $m$ & $n$ & Notes \\\\",
+    "\\midrule",
+  ];
+  for (const f of R.fits) {
+    const da = f.excluded ? `excl.\\ (${f.dAICc.toFixed(2)})` : f.dAICc.toFixed(2);
+    const wt = f.excluded ? "--" : f.weight.toFixed(3);
+    const nt = f.flags.replace("n->0", "$n\\to 0$").replace("n~m", "$n\\approx m$").replace("tau0=0", "$\\tau_0=0$").replace("mu_p=0", "$\\mu_p=0$").replace("K=0", "$K=0$");
+    lines.push(`${f.model} & ${f.k} & ${da} & ${wt} & ${(100 * f.rms).toFixed(2)} & ${num(f.tau0)} & ${num(f.mu_p)} & ${num(f.K)} & ${num(f.m, 4)} & ${num(f.n, 4)} & ${nt} \\\\`);
+  }
+  lines.push("\\bottomrule", "\\end{tabular}", "\\end{table}");
+  return lines.join("\n");
+}
+
+function formatPythonSnippet(gd, tau, source = "flow curve") {
+  const arr = a => "[" + a.map(v => +v.toPrecision(7)).join(", ") + "]";
+  return [
+    "import numpy as np",
+    "import yieldfamily as yf",
+    "",
+    `# Data: ${source} (${gd.length} points)`,
+    `gdot = np.array(${arr(gd)})`,
+    `tau = np.array(${arr(tau)})`,
+    "",
+    "res = yf.analyze(gdot, tau)",
+    "print(yf.table(res))",
+    "print(res['message'])",
+  ].join("\n");
+}
+
+return {
+  MODELS, NAMES, EDGE, N_LO, N_HI, M_LO, M_HI,
+  resolveOpts, modelsFor, tau5p, tauCY0, fitModel, keepBest, rank, analyze, predict,
+  pipeFlow, pipeVelocityProfile, pipeEngineering,
+  crossovers, termShares, fCrit95, profileCI, nextMeasurement,
+  mulberry32, synthetic, perturbCheck, escLatex, formatLatexTable, formatPythonSnippet,
+  onEdge, aicc, detF, detCurve, prepare, nRoots, layout,
+};
+})();
+
+/* CORE-END */
+
+(() => {
+"use strict";
+/* --------------------------------------------------------- background worker --- */
+let worker = null, workerUnsupported = false, msgSeq = 0;
+const pending = new Map();
+
+function ensureWorker() {
+  if (worker) return worker;
+  if (workerUnsupported || typeof Worker === "undefined" || typeof Blob === "undefined") return null;
+  try {
+    const src = document.getElementById("yf-app").textContent;
+    const a = src.indexOf("/* CORE-" + "BEGIN */"), b = src.indexOf("/* CORE-" + "END */");
+    const core = src.slice(a, b);
+    const boot = `${core}\nself.onmessage = e => {
+      const { id, cmd, payload } = e.data;
+      try {
+        if (cmd === "fit") {
+          const { gd, tau, opts } = payload, specs = YF.modelsFor(opts), best = {};
+          for (let i = 0; i < specs.length; i++) {
+            self.postMessage({ id, progress: { step: i + 1, total: specs.length, label: specs[i].label } });
+            YF.keepBest(best, YF.fitModel(gd, tau, specs[i], opts));
+          }
+          self.postMessage({ id, result: YF.rank(Object.values(best), opts) });
+        } else if (cmd === "batch") {
+          const { curves, opts } = payload, out = [];
+          for (let i = 0; i < curves.length; i++) {
+            self.postMessage({ id, progress: { step: i + 1, total: curves.length, label: curves[i].name } });
+            out.push({ name: curves[i].name, gd: curves[i].gd, tau: curves[i].tau, R: YF.analyze(curves[i].gd, curves[i].tau, opts) });
+          }
+          self.postMessage({ id, result: out });
+        } else if (cmd === "perturb") {
+          const { gd, tau, copies, noisePct, seed, opts } = payload;
+          const res = YF.perturbCheck(gd, tau, { copies, noisePct, seed, opts, onProgress: (done, total) => {
+            if (done === 1 || done === total || done % 2 === 0) self.postMessage({ id, progress: { step: done, total } });
+          }});
+          self.postMessage({ id, result: res });
+        }
+      } catch (err) {
+        self.postMessage({ id, error: err && err.message ? err.message : String(err) });
+      }
+    };`;
+    const url = URL.createObjectURL(new Blob([boot], { type: "text/javascript" }));
+    worker = new Worker(url);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    worker.onmessage = e => {
+      const { id, progress, result, error } = e.data, p = pending.get(id);
+      if (!p) return;
+      if (progress) { if (p.onProgress) p.onProgress(progress); return; }
+      pending.delete(id);
+      if (error) p.reject(new Error(error)); else p.resolve(result);
+    };
+    worker.onerror = () => {
+      workerUnsupported = true;
+      resetWorker();
+    };
+    return worker;
+  } catch (_) {
+    workerUnsupported = true;
+    return null;
+  }
+}
+
+function resetWorker() {
+  if (worker) { try { worker.terminate(); } catch (_) {} worker = null; }
+  for (const [, p] of pending) p.reject(new Error("cancelled"));
+  pending.clear();
+}
+
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+function normalizeRank(R) {
+  R.winner = R.fits.find(f => f.model === R.winner.model) || R.fits[0];
+  R.unscreened = R.fits.find(f => f.model === R.unscreened.model) || R.fits[0];
+  R.ranked = R.fits.filter(f => !f.excluded);
+  if (!R.ranked.length) R.ranked = R.fits.slice();
+  R.close = R.ranked.filter(f => f.dAICc < 2);
+  return R;
+}
+
+async function execTask(cmd, payload, onProgress, isCancelled) {
+  const w = ensureWorker();
+  if (w) {
+    try {
+      const res = await new Promise((resolve, reject) => {
+        const id = ++msgSeq;
+        pending.set(id, { resolve, reject, onProgress });
+        w.postMessage({ id, cmd, payload });
+      });
+      if (cmd === "fit") return normalizeRank(res);
+      if (cmd === "batch") { res.forEach(c => normalizeRank(c.R)); return res; }
+      return res;
+    } catch (err) {
+      if (err.message === "cancelled" || (isCancelled && isCancelled())) throw err;
+      if (!workerUnsupported) throw err;
+    }
+  }
+  // Main-thread chunked fallback (e.g. strict file:// policies)
+  if (cmd === "fit") {
+    const { gd, tau, opts } = payload, specs = YF.modelsFor(opts), best = {};
+    for (let i = 0; i < specs.length; i++) {
+      if (onProgress) onProgress({ step: i + 1, total: specs.length, label: specs[i].label });
+      await tick(); if (isCancelled && isCancelled()) throw new Error("cancelled");
+      YF.keepBest(best, YF.fitModel(gd, tau, specs[i], opts));
+    }
+    return YF.rank(Object.values(best), opts);
+  }
+  if (cmd === "batch") {
+    const { curves, opts } = payload, out = [];
+    for (let i = 0; i < curves.length; i++) {
+      if (onProgress) onProgress({ step: i + 1, total: curves.length, label: curves[i].name });
+      await tick(); if (isCancelled && isCancelled()) throw new Error("cancelled");
+      out.push({ name: curves[i].name, gd: curves[i].gd, tau: curves[i].tau, R: YF.analyze(curves[i].gd, curves[i].tau, opts) });
+    }
+    return out;
+  }
+  if (cmd === "perturb") {
+    const { gd, tau, copies, noisePct, seed, opts } = payload;
+    const rand = YF.mulberry32(seed | 0), sigma = noisePct / 100;
+    let cache = null;
+    const nextZ = () => {
+      if (cache === null) { const u = 1 - rand(), v = rand(), r = Math.sqrt(-2 * Math.log(u)); cache = r * Math.sin(2 * Math.PI * v); return r * Math.cos(2 * Math.PI * v); }
+      const z = cache; cache = null; return z;
+    };
+    const wins = {}, tau0Win = [], tau0Avg = [];
+    let flagCount = 0;
+    for (let b = 0; b < copies; b++) {
+      await tick(); if (isCancelled && isCancelled()) throw new Error("cancelled");
+      const tb = tau.map(t => t * Math.max(0.05, 1 + sigma * nextZ()));
+      const r = YF.analyze(gd, tb, opts);
+      wins[r.winner.model] = (wins[r.winner.model] || 0) + 1;
+      if (r.flag) flagCount++;
+      if (isFinite(r.winner.tau0)) tau0Win.push(r.winner.tau0);
+      let avg = 0, wsum = 0;
+      for (const f of r.ranked) if (isFinite(f.weight) && isFinite(f.tau0)) { avg += f.weight * f.tau0; wsum += f.weight; }
+      if (wsum > 0) tau0Avg.push(avg / wsum);
+      if (onProgress) onProgress({ step: b + 1, total: copies });
+    }
+    tau0Win.sort((a, b) => a - b); tau0Avg.sort((a, b) => a - b);
+    const q = (a, p) => { if (!a.length) return NaN; const pos = (a.length - 1) * p, lo = Math.floor(pos), hi = Math.ceil(pos); return lo === hi ? a[lo] : a[lo] + (a[hi] - a[lo]) * (pos - lo); };
+    return { copies, noisePct, seed, wins, flagCount,
+      winStats: { p10: q(tau0Win, 0.1), p50: q(tau0Win, 0.5), p90: q(tau0Win, 0.9) },
+      avgStats: { p10: q(tau0Avg, 0.1), p50: q(tau0Avg, 0.5), p90: q(tau0Avg, 0.9) } };
+  }
+}
+
+/* --------------------------------------------------------------- parsing --- */
+const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function isNum(s) {
+  if (s === "" || s === undefined || s === null) return false;
+  const t = String(s).trim().replace(",", ".");
+  if (!t || /^[-+]?(nan|inf|infinity)$/i.test(t)) return false;
+  return isFinite(Number(t));
+}
+function splitRow(line, delim) {
+  if (!delim) return line.split(/\s+/).map(c => c.trim());
+  const out = []; let cur = "", inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+    else if (ch === delim && !inQ) { out.push(cur.trim()); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+function parseTable(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+  if (!lines.length) throw new Error("The file is empty.");
+  let best = null;
+  for (const delim of [";", "\t", ",", null]) {
+    const cand = lines.map(l => splitRow(l, delim)).filter(r => r.length >= 2);
+    if (!cand.length) continue;
+    const rowHas2Num = r => r.filter(isNum).length >= 2;
+    let start = 0;
+    while (start < Math.min(3, cand.length) && !rowHas2Num(cand[start])) start++;
+    const header = start > 0 ? cand[0] : cand[0].map((_, j) => `column ${j + 1}`);
+    const dataRows = cand.slice(start).filter(rowHas2Num);
+    if (!dataRows.length) continue;
+    const ncol = Math.min(header.length, ...dataRows.map(r => r.length));
+    const numericCols = [];
+    for (let j = 0; j < ncol; j++) if (dataRows.every(r => isNum(r[j]))) numericCols.push(j);
+    if (numericCols.length >= 2) { best = { header: header.slice(0, ncol), ncol, numericCols, body: dataRows }; break; }
+  }
+  if (!best) throw new Error("Could not find two numeric columns. Expected shear rate and shear stress, one pair per line.");
+  const col = j => best.body.map(r => Number(r[j].replace(",", ".")));
+  const rawCol = j => best.body.map(r => r[j]);
+  return { header: best.header, ncol: best.ncol, numericCols: best.numericCols, col, rawCol, rows: best.body.length };
+}
+
+function guessColumns(header, numericCols) {
+  let jx = null, jy = null;
+  if (numericCols.length > 2) {
+    const names = header.map(h => String(h).toLowerCase());
+    jx = numericCols.find(j => /(rate|gdot|gamma|1\/s|s-1|s\^-1|s_inv)/.test(names[j]) && !/stress/.test(names[j])) ?? null;
+    jy = numericCols.find(j => j !== jx && /(stress|tau|pa\b)/.test(names[j]) && !/(rate|eta_sol)/.test(names[j])) ?? null;
+  }
+  const matched = jx !== null && jy !== null;
+  if (jx === null) jx = numericCols.find(j => j !== jy) ?? numericCols[0];
+  if (jy === null) jy = numericCols.find(j => j !== jx) ?? numericCols[1];
+  return [jx, jy, matched];
+}
+
+function guessGroupSpec(t, jx, jy) {
+  const names = t.header.map(h => String(h).toLowerCase());
+  const iOil = names.findIndex(n => /^oil/.test(n)), iT = names.findIndex(n => /^t_c$|^temp/.test(n));
+  if (iOil >= 0 && iT >= 0 && iOil !== jx && iOil !== jy && iT !== jx && iT !== jy) {
+    return { key: `${iOil}+${iT}`, label: `${t.header[iOil]} + ${t.header[iT]}`,
+      fn: i => `${t.rawCol(iOil)[i]} wt%, ${t.rawCol(iT)[i]} °C` };
+  }
+  for (let j = 0; j < t.ncol; j++) {
+    if (j === jx || j === jy) continue;
+    const isText = !t.numericCols.includes(j);
+    const isIdName = /(sample|curve|series|id|group|run|batch|fluid|formulation|conc|phi|temp|t_c)/i.test(t.header[j]);
+    if (isText || isIdName) {
+      const vals = t.rawCol(j), uniq = new Set(vals);
+      if (uniq.size >= 2 && uniq.size <= Math.floor(t.rows / 8)) {
+        return { key: String(j), label: t.header[j], fn: i => `${t.header[j]} = ${vals[i]}` };
+      }
+    }
+  }
+  return null;
+}
+
+function splitCurves(t, jx, jy, groupFn) {
+  const xs = t.col(jx), ys = t.col(jy), map = new Map();
+  for (let i = 0; i < t.rows; i++) {
+    const k = groupFn(i);
+    if (!map.has(k)) map.set(k, { name: k, gd: [], tau: [] });
+    if (isFinite(xs[i]) && isFinite(ys[i]) && xs[i] > 0 && ys[i] > 0) {
+      map.get(k).gd.push(xs[i]); map.get(k).tau.push(ys[i]);
+    }
+  }
+  return [...map.values()].map(c => {
+    const idx = [...c.gd.keys()].sort((a, b) => c.gd[a] - c.gd[b]);
+    return { name: c.name, gd: idx.map(i => c.gd[i]), tau: idx.map(i => c.tau[i]) };
+  }).filter(c => c.gd.length >= 8 && new Set(c.gd).size >= 6);
+}
+
+/* ------------------------------------------------------------ presets --- */
+const PRESETS = {
+  fivep: { v: [5, 0.1, 1, 0.5, 0.2, 2, 0.158, 5, 8, 1], note: "Clustered five-parameter test fluid of the paper (τ₀ = 5 Pa, μₚ = 0.1 Pa s, K = 1, m = 1/2, n = 0.2) over five decades centred on 50 s⁻¹ with 2% noise. Its three crossover rates lie within 0.08 decades around 50 s⁻¹, so several members fit almost equally well." },
+  fivepsep: { v: [5, 0.01, 1, 0.5, 0.2, 1, 0.01, 6, 8, 1], note: "Five-parameter fluid with separated crossovers of Sections 2.1 and 3.6 (μₚ lowered to 0.01 Pa s), here over six decades from 0.01 to 10⁴ s⁻¹: γ̇_K = 55.9 s⁻¹ and γ̇_μK = 2154 s⁻¹ are 1.59 decades apart, so the power-law term is the largest of the three in between and 5P is selected at this noise level." },
+  gb: { v: [5, 0.2, 1.5, 1, 0.4, 1, 0.01, 5, 8, 2], note: "Generalized Bingham fluid (m = 1: τ = τ₀ + μₚγ̇ + Kγ̇ⁿ, with τ₀ = 5 Pa, μₚ = 0.2 Pa s, K = 1.5 Pa sⁿ, n = 0.4) over five decades." },
+  hb: { v: [5, 0, 2, 1, 0.4, 1, 0.01, 4, 8, 2], note: "Herschel–Bulkley fluid (τ₀ = 5 Pa, K = 2 Pa sⁿ, n = 0.4), 1% noise over four decades from 0.01 s⁻¹. Larger members contain HB and fit equally well, so AICc selects HB." },
+  casson: { v: [5, 0.1, 0, 0.5, 0.5, 1, 0.01, 5, 8, 3], note: "Casson fluid (Heinz–Casson with m = 1/2: τ₀ = 5 Pa, μₚ = 0.1 Pa s). Because √τ = √τ₀ + √(μₚγ̇) squares to a quadratic in √γ̇, CTS, GB and GC also contain it." },
+  noyield: { v: [0, 0.1, 1, 0.5, 0.03, 3, 0.01, 5, 8, 1], note: "Negative control without a yield stress (τ₀ = 0, μₚ = 0.1 Pa s, K = 1, m = 1/2, n = 0.03): the weak power law imitates a yield stress over five decades, and the ambiguity flag warns that the window does not resolve τ₀." },
+  cy: { v: [0, 10, 0.01, -2, -1, 1, 0.01, 5, 8, 4], note: "Carreau–Yasuda fluid with zero high-shear viscosity (m = −2, n = −1, τ₀ = 0, μₚ = η₀ = 10 Pa s, K = 0.01, corresponding to λ = 1 s, a = 1, n_CY = 0.5). Selected on the negative-m branch of T0." },
+};
+const FIELDS = ["s-tau0", "s-mup", "s-K", "s-m", "s-n", "s-noise", "s-gmin", "s-dec", "s-ppd", "s-seed"];
+
+const EXAMPLES = {
+  foam: {
+    text: "shear_rate_1_s, stress_Pa\n0.027309, 36.7875\n0.0418691, 34.0361\n0.0594147, 34.6798\n0.0649865, 38.9929\n0.099395, 40.0081\n0.105044, 39.1295\n0.107129, 36.0849\n0.122321, 37.5488\n0.141047, 37.4904\n0.216522, 38.3098\n0.279546, 39.754\n0.291816, 41.706\n0.302023, 41.3937\n0.343175, 39.1295\n0.42284, 40.8862\n0.43549, 42.7598\n0.449059, 39.9493\n0.482223, 43.0913\n0.517816, 41.8225\n0.529389, 44.7503\n0.544553, 40.5736\n0.60523, 42.5839\n0.627143, 43.7549\n0.634915, 49.0828\n0.680928, 43.5211\n0.694443, 46.3697\n0.720541, 44.0282\n0.73391, 45.4921\n0.789062, 44.4574\n0.812667, 45.4528\n0.849381, 46.5067\n0.857787, 48.029\n0.898794, 50.0001\n0.924509, 44.4575\n0.942857, 44.9652\n0.960411, 46.8966\n0.971065, 47.9509\n0.990337, 45.8041\n0.992788, 45.9017\n1.02625, 49.0636\n1.04146, 49.0047\n1.1689, 46.9167\n1.25059, 45.3359\n1.31676, 47.5605\n1.32651, 49.6883\n1.41225, 48.1458\n1.41745, 46.2729\n1.51277, 49.2\n1.52771, 50.1175\n1.60071, 50.1366\n1.60271, 47.2482\n1.69364, 52.7515\n1.79438, 48.6731\n1.82101, 51.8544\n1.85711, 50.9955\n1.9603, 51.0148\n1.97476, 49.8441\n2.02633, 47.1505\n2.09712, 49.8831\n2.16784, 50.82\n2.18932, 53.3565\n2.19209, 51.2297\n2.20282, 50.4294\n2.28271, 52.4004\n2.28832, 52.2442\n2.32232, 51.132\n2.43319, 51.6589\n2.43617, 50.7421\n2.4422, 52.9471\n2.4452, 52.9666\n2.47237, 52.2443\n2.54005, 48.1267\n2.68441, 53.63\n2.7715, 56.655\n2.79538, 55.2113\n2.80236, 55.3668\n2.92185, 56.323\n2.93261, 56.2067\n3.00916, 51.9909\n3.01289, 54.2938\n3.02034, 53.0447\n3.02763, 53.5325\n3.14135, 57.9435\n3.18019, 54.0985\n3.18019, 54.8597\n3.22731, 53.7469\n3.3444, 56.2255\n3.49556, 54.8207\n3.60012, 54.1373\n3.74904, 54.4691\n3.7767, 59.4458\n3.87541, 58.1582\n3.92317, 51.7571\n3.95225, 57.5527\n4.05058, 55.6405\n4.14614, 55.8554\n4.15627, 57.6309\n4.16137, 54.8008\n4.20757, 56.9678\n4.21803, 59.2896\n4.4631, 60.4213\n4.47966, 57.4942\n4.49075, 56.8696\n4.61355, 58.0801\n4.64774, 58.9581\n4.73426, 61.2415\n4.96653, 64.2275\n5.07732, 59.2508\n5.08993, 62.1978\n5.12771, 63.6227\n5.38581, 59.9535\n5.42556, 58.7234\n5.52658, 60.422\n5.70588, 60.7927\n5.7269, 62.1001\n6.03756, 61.8848\n6.27932, 60.695\n6.33356, 63.4661\n6.84285, 62.588\n6.91071, 63.661\n6.99593, 66.8618\n7.12597, 62.9392\n7.15243, 65.1057\n7.89073, 65.1444\n8.13651, 61.6514\n8.34943, 68.3841\n8.65208, 65.1249\n9.00976, 66.7056\n9.04312, 66.7842\n9.05377, 65.5738\n9.3943, 65.3984\n9.4985, 63.9345\n10.4147, 69.9069\n10.5957, 68.4234\n11.2521, 68.4428\n11.3221, 68.2864\n11.3359, 66.979\n11.6605, 70.1794\n12.6451, 69.9259\n12.7387, 71.9364\n12.8963, 71.5456\n12.9911, 71.4292\n13.0874, 69.9064\n14.403, 73.2437\n16.3847, 73.0099\n16.4459, 76.3467\n16.6902, 74.9418\n17.1249, 74.6491\n17.7685, 78.1036\n23.5101, 79.918\n26.1605, 81.7919\n27.3423, 83.7235",
+    source: "foam, digitized from Ovarlez, Krishan and Cohen-Addad, EPL 91 (2010) 68005, Fig. 3b",
+    note: "Liquid foam, 152 points from seven acquisition series, digitized from Fig. 3b of Ovarlez, Krishan and Cohen-Addad, EPL 91 (2010) 68005 (plot-derived values; cite the original paper). Selects HB with τ₀ = 30.7 Pa; GC is within ΔAICc = 1.2.",
+  },
+  emulsions: {
+    text: "oil_wt_pct,T_C,eta_sol_Pa_s,shear_rate_s_inv,stress_Pa\n75,20,0.69,1,11.54\n75,20,0.69,1.25893,12.48\n75,20,0.69,1.58489,13.52\n75,20,0.69,1.99526,14.69\n75,20,0.69,2.51189,16.08\n75,20,0.69,3.16228,17.56\n75,20,0.69,3.98107,19.37\n75,20,0.69,5.01187,21.36\n75,20,0.69,6.30957,23.74\n75,20,0.69,7.94328,26.39\n75,20,0.69,10,29.47\n75,20,0.69,12.5893,33.09\n75,20,0.69,15.8489,37.33\n75,20,0.69,19.9526,42.33\n75,20,0.69,25.1189,48.12\n75,20,0.69,31.6228,54.7\n75,20,0.69,39.8107,62.81\n75,20,0.69,50.1187,71.58\n75,20,0.69,63.0957,81.78\n75,20,0.69,79.4328,95.1\n75,20,0.69,100,110.9\n75,30,0.12,1,10.33\n75,30,0.12,1.25893,11.14\n75,30,0.12,1.58489,11.92\n75,30,0.12,1.99526,12.83\n75,30,0.12,2.51189,13.76\n75,30,0.12,3.16228,14.91\n75,30,0.12,3.98107,16.2\n75,30,0.12,5.01187,17.69\n75,30,0.12,6.30957,19.22\n75,30,0.12,7.94328,21.04\n75,30,0.12,10,23.27\n75,30,0.12,12.5893,25.73\n75,30,0.12,15.8489,28.45\n75,30,0.12,19.9526,31.46\n75,30,0.12,25.1189,35.14\n75,30,0.12,31.6228,39.65\n75,30,0.12,39.8107,44.29\n75,30,0.12,50.1187,49.97\n75,30,0.12,63.0957,56.09\n75,30,0.12,79.4328,64.9\n75,30,0.12,100,76.22\n75,40,0.03,1,9.9\n75,40,0.03,1.25893,10.52\n75,40,0.03,1.58489,11.17\n75,40,0.03,1.99526,11.98\n75,40,0.03,2.51189,12.73\n75,40,0.03,3.16228,13.66\n75,40,0.03,3.98107,14.65\n75,40,0.03,5.01187,15.72\n75,40,0.03,6.30957,17.04\n75,40,0.03,7.94328,18.47\n75,40,0.03,10,20.11\n75,40,0.03,12.5893,22.02\n75,40,0.03,15.8489,24.1\n75,40,0.03,19.9526,26.39\n75,40,0.03,25.1189,29.11\n75,40,0.03,31.6228,32.27\n75,40,0.03,39.8107,35.68\n75,40,0.03,50.1187,39.75\n75,40,0.03,63.0957,44.29\n75,40,0.03,79.4328,48.24\n75,40,0.03,100,57.09\n85,20,0.69,1,22.04\n85,20,0.69,1.25893,23.7\n85,20,0.69,1.58489,25.62\n85,20,0.69,1.99526,27.69\n85,20,0.69,2.51189,30.15\n85,20,0.69,3.16228,32.84\n85,20,0.69,3.98107,35.94\n85,20,0.69,5.01187,39.33\n85,20,0.69,6.30957,43.38\n85,20,0.69,7.94328,47.95\n85,20,0.69,10,53.28\n85,20,0.69,12.5893,59.35\n85,20,0.69,15.8489,66.44\n85,20,0.69,19.9526,74.57\n85,20,0.69,25.1189,84.32\n85,20,0.69,31.6228,95.35\n85,20,0.69,39.8107,108.1\n85,20,0.69,50.1187,122.5\n85,20,0.69,63.0957,138.6\n85,20,0.69,79.4328,155.9\n85,20,0.69,100,173.6\n85,30,0.12,1,19.59\n85,30,0.12,1.25893,20.7\n85,30,0.12,1.58489,21.93\n85,30,0.12,1.99526,23.37\n85,30,0.12,2.51189,25.19\n85,30,0.12,3.16228,26.96\n85,30,0.12,3.98107,29.14\n85,30,0.12,5.01187,31.57\n85,30,0.12,6.30957,34.12\n85,30,0.12,7.94328,37.07\n85,30,0.12,10,40.07\n85,30,0.12,12.5893,43.2\n85,30,0.12,15.8489,48.36\n85,30,0.12,19.9526,53.46\n85,30,0.12,25.1189,59.11\n85,30,0.12,31.6228,66\n85,30,0.12,39.8107,73.7\n85,30,0.12,50.1187,83.13\n85,30,0.12,63.0957,93.77\n85,30,0.12,79.4328,105.8\n85,30,0.12,100,120.5\n85,40,0.03,1,18.21\n85,40,0.03,1.25893,19.24\n85,40,0.03,1.58489,20.29\n85,40,0.03,1.99526,21.44\n85,40,0.03,2.51189,22.88\n85,40,0.03,3.16228,24.24\n85,40,0.03,3.98107,25.94\n85,40,0.03,5.01187,27.83\n85,40,0.03,6.30957,29.93\n85,40,0.03,7.94328,32.43\n85,40,0.03,10,35.05\n85,40,0.03,12.5893,37.79\n85,40,0.03,15.8489,40.94\n85,40,0.03,19.9526,44.59\n85,40,0.03,25.1189,48.8\n85,40,0.03,31.6228,53.68\n85,40,0.03,39.8107,59.05\n85,40,0.03,50.1187,64.96\n85,40,0.03,63.0957,72.36\n85,40,0.03,79.4328,80.39\n85,40,0.03,100,90",
+    source: "emulsions (6 curves), digitized from Caggioni, Trappe and Spicer, J. Rheol. 64 (2020) 413–422, Fig. 1",
+    note: "Six oil-in-water emulsion curves (75 and 85 wt.% oil at 20, 30 and 40 °C; 21 points each over 1–100 s⁻¹), digitized from Fig. 1 of Caggioni, Trappe and Spicer, J. Rheol. 64 (2020) 413–422. Runs in Batch Mode: click any curve in the summary table, then try ‘Drop highest γ̇’ (100 s⁻¹) to observe the endpoint sensitivity discussed in Section 3.8.",
+  },
+  control: {
+    text: "",
+    source: "synthetic no-yield control (tau0 = 0, m = 0.5, n = 0.03, 3% noise, seed 1)",
+    note: "Negative control of the paper: a fluid without a yield stress, τ<sup>0.5</sup> = (0.1<span class=\"gd\">γ</span>)<sup>0.5</sup> + <span class=\"gd\">γ</span><sup>0.03</sup>, 41 rates from 0.01 to 1000 s⁻¹ with 3% noise. Raises the unresolved-yield-stress flag.",
+  },
+};
+(() => {
+  const { gd, tau } = YF.synthetic({ tau0: 0, mup: 0.1, K: 1, m: 0.5, n: 0.03, gmin: 0.01, decades: 5, ppd: 8, noise: 0.03, seed: 1 });
+  EXAMPLES.control.text = "shear_rate_1_s, stress_Pa\n" + gd.map((g, i) => `${+g.toPrecision(6)}, ${+tau[i].toPrecision(6)}`).join("\n");
+})();
+
+/* -------------------------------------------------------------------- UI --- */
+const $ = id => document.getElementById(id);
+const SUPD = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+const sci = (v, d) => { let e = Math.floor(Math.log10(Math.abs(v))), m = Number((v / Math.pow(10, e)).toPrecision(d)); if (Math.abs(m) >= 10) { m /= 10; e += 1; } return m + " × 10" + String(e).replace(/./g, c => SUPD[c]); };
+const fmt = (v, d = 4) => (v === null || v === undefined || Number.isNaN(v) ? "–" : isFinite(v) ? (v !== 0 && (Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3) ? sci(v, d) : Number(v.toPrecision(d)).toString()) : "–");
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COLORS = { HB: "#E69F00", GC: "#0072B2", HC: "#CC79A7", GB: "#D55E00", "5P": "#16232d", T0: "#009E73", CTS: "#56B4E9", MB: "#767676" };
+const noteText = f => f.flags.replace("n->0", "n→0").replace("n~m", "n≈m").replace("tau0=0", "τ₀ = 0").replace("mu_p=0", "μₚ = 0").replace("K=0", "K = 0");
+
+let current = null, batchState = null, job = 0, perturbJob = 0;
+let rawDataset = null; // { gdAll, tauAll, muted: Set, tauMin: 0, source, truth, origin }
+let checkedModels = null, customOverlay = false;
+let flowView = "log", sharesView = "shares", pipeView = "dimless", themeMode = "auto";
+let activeExample = "foam", activePreset = "fivep";
+
+function isDarkActive() {
+  const dt = document.documentElement.getAttribute("data-theme");
+  if (dt === "dark") return true;
+  if (dt === "light") return false;
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+}
+$("btn-theme").addEventListener("click", () => {
+  themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
+  if (themeMode === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", themeMode);
+  $("btn-theme").textContent = "Theme: " + (themeMode === "auto" ? "Auto" : themeMode === "light" ? "Light" : "Dark");
+  if (batchState && !$("batch-block").hidden) drawBatchChart();
+  if (current) drawCharts();
+});
+
+function readSolverOpts() {
+  const o = {
+    mLo: +$("o-mlo").value || 0.1,
+    mHi: +$("o-mhi").value || 2.0,
+    nLo: +$("o-nlo").value || 0.02,
+    nHi: +$("o-nhi").value || 3.0,
+    edge: $("o-edge").value === "" ? 0.03 : +$("o-edge").value,
+    nm: Math.max(15, Math.round(+$("o-nm").value || 77)),
+    ngrid: Math.max(100, Math.round(+$("o-ngrid").value || 600)),
+    allowCY: $("o-cy").checked,
+    keepEdge: $("o-keepedge").checked,
+  };
+  if (o.mHi <= o.mLo) o.mHi = o.mLo + 0.5;
+  if (o.nHi <= o.nLo) o.nHi = o.nLo + 0.5;
+  const isDef = Math.abs(o.mLo - 0.1) < 1e-9 && Math.abs(o.mHi - 2.0) < 1e-9 && Math.abs(o.nLo - 0.02) < 1e-9
+    && Math.abs(o.nHi - 3.0) < 1e-9 && Math.abs(o.edge - 0.03) < 1e-9 && o.nm === 77 && o.ngrid === 600 && o.allowCY && !o.keepEdge;
+  const b = $("adv-badge");
+  b.textContent = isDef ? "paper defaults" : "custom";
+  b.className = "pill" + (isDef ? "" : " amber");
+  return { opts: isDef ? undefined : o, isDef, raw: o };
+}
+
+/* Source & preset switches */
+function switchSourceTab(src) {
+  document.querySelectorAll(".seg button[data-src]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.src === src)));
+  for (const s of ["synthetic", "upload", "paste"]) $("src-" + s).hidden = src !== s;
+}
+document.querySelectorAll(".seg button[data-src]").forEach(btn => btn.addEventListener("click", () => switchSourceTab(btn.dataset.src)));
+
+document.querySelectorAll("[data-pre]").forEach(b => b.addEventListener("click", () => {
+  activePreset = b.dataset.pre;
+  const p = PRESETS[activePreset];
+  FIELDS.forEach((id, i) => { $(id).value = p.v[i]; });
+  $("pre-note").textContent = p.note;
+  document.querySelectorAll("[data-pre]").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+}));
+$("pre-note").textContent = PRESETS.fivep.note;
+
+$("btn-generate").addEventListener("click", () => {
+  const v = FIELDS.map(id => +$(id).value);
+  const p = { tau0: v[0], mup: v[1], K: v[2], m: v[3], n: v[4], noise: v[5] / 100, gmin: v[6], decades: v[7], ppd: Math.round(v[8]), seed: v[9] };
+  const validPos = p.m > 0 && p.n > 0 && p.tau0 >= 0 && p.mup >= 0 && p.K >= 0 && (p.tau0 + p.mup + p.K > 0);
+  const validCY = p.m < 0 && p.tau0 === 0 && p.mup > 0 && p.K > 0 && p.n > p.m;
+  if (!(validPos || validCY) || !(p.gmin > 0) || !(p.decades > 0) || !(p.ppd >= 1) || !(p.noise >= 0)) {
+    setMsg("fit-msg", "Need either m > 0, n > 0 with τ₀, μₚ, K ≥ 0 (not all zero), or Carreau–Yasuda m < 0 with τ₀ = 0, μₚ > 0, K > 0 and n > m.", true);
+    return;
+  }
+  const { gd, tau } = YF.synthetic(p);
+  batchState = null; $("batch-block").hidden = true; $("curve-nav").hidden = true;
+  loadSingleDataset(gd, tau, `synthetic: τ₀=${p.tau0}, μₚ=${p.mup}, K=${p.K}, m=${p.m}, n=${p.n}, ${(p.noise * 100).toFixed(1)}% noise, seed ${p.seed}`,
+    { tau0: p.tau0, mu_p: p.mup, K: p.K, m: p.m, n: p.n }, { type: "syn", v });
+});
+
+/* CSV upload */
+let parsed = null;
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadFile(f); });
+$("file").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) loadFile(f); });
+
+function populateGroupSelect(t, jx, jy) {
+  const sel = $("col-g"); sel.innerHTML = "";
+  const opt0 = document.createElement("option"); opt0.value = "none"; opt0.textContent = "None (fit as single curve)"; sel.appendChild(opt0);
+  const auto = guessGroupSpec(t, jx, jy);
+  if (auto && auto.key.includes("+")) {
+    const o = document.createElement("option"); o.value = "auto:" + auto.key; o.textContent = `${auto.label} (batch)`; sel.appendChild(o);
+  }
+  for (let j = 0; j < t.ncol; j++) {
+    if (j === jx || j === jy) continue;
+    const uniq = new Set(t.rawCol(j)).size;
+    if (uniq >= 2 && uniq <= Math.floor(t.rows / 6)) {
+      const o = document.createElement("option"); o.value = String(j); o.textContent = `${t.header[j]} (${uniq} curves)`; sel.appendChild(o);
+    }
+  }
+  if (auto) sel.value = auto.key.includes("+") ? "auto:" + auto.key : auto.key;
+  else sel.value = "none";
+}
+
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      parsed = parseTable(String(reader.result)); parsed.name = file.name;
+      const [jx, jy] = guessColumns(parsed.header, parsed.numericCols);
+      const fill = (sel, def) => { sel.innerHTML = ""; parsed.numericCols.forEach(j => { const o = document.createElement("option"); o.value = j; o.textContent = parsed.header[j]; sel.appendChild(o); }); sel.value = String(def); };
+      fill($("col-x"), jx); fill($("col-y"), jy);
+      populateGroupSelect(parsed, jx, jy);
+      $("col-pick").hidden = parsed.ncol <= 2;
+      $("btn-fit-upload").disabled = false;
+      setMsg("upload-msg", `${file.name}: ${parsed.rows} rows, columns “${parsed.header[jx]}” and “${parsed.header[jy]}”.`, false);
+      $("btn-fit-upload").click();
+    } catch (err) { parsed = null; $("btn-fit-upload").disabled = true; setMsg("upload-msg", err.message, true); }
+  };
+  reader.readAsText(file);
+}
+["col-x", "col-y"].forEach(id => $(id).addEventListener("change", () => { if (parsed) populateGroupSelect(parsed, +$("col-x").value, +$("col-y").value); }));
+
+$("btn-fit-upload").addEventListener("click", () => {
+  if (!parsed) return;
+  const jx = +$("col-x").value, jy = +$("col-y").value, gv = $("col-g").value;
+  if (jx === jy) { setMsg("upload-msg", "Choose two different columns.", true); return; }
+  if (gv && gv !== "none") {
+    let gfn;
+    if (gv.startsWith("auto:")) {
+      const [a, b] = gv.slice(5).split("+").map(Number);
+      gfn = i => `${parsed.rawCol(a)[i]} wt%, ${parsed.rawCol(b)[i]} °C`;
+    } else {
+      const jg = +gv;
+      gfn = i => `${parsed.header[jg]} = ${parsed.rawCol(jg)[i]}`;
+    }
+    const curves = splitCurves(parsed, jx, jy, gfn);
+    if (curves.length >= 2) { runBatch(curves, parsed.name, { type: "custom" }); return; }
+  }
+  batchState = null; $("batch-block").hidden = true; $("curve-nav").hidden = true;
+  loadSingleDataset(parsed.col(jx), parsed.col(jy), parsed.name, null, { type: "custom" });
+});
+
+/* Paste & built-in examples */
+function showExample(key, fitNow = false) {
+  activeExample = key;
+  $("paste").value = EXAMPLES[key].text;
+  $("ex-note").innerHTML = EXAMPLES[key].note;
+  document.querySelectorAll("[data-ex]").forEach(o => o.setAttribute("aria-pressed", String(o.dataset.ex === key)));
+  if (fitNow) $("btn-fit-paste").click();
+}
+document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => showExample(b.dataset.ex, true)));
+showExample("foam", false);
+
+$("btn-fit-paste").addEventListener("click", () => {
+  const text = $("paste").value.trim();
+  try {
+    const t = parseTable(text);
+    const [jx, jy, matched] = guessColumns(t.header, t.numericCols);
+    const isBuiltIn = activeExample && $("paste").value.trim() === EXAMPLES[activeExample].text.trim();
+    const srcName = isBuiltIn ? EXAMPLES[activeExample].source : "pasted data";
+    const origin = isBuiltIn ? { type: "ex", key: activeExample } : { type: "custom" };
+    const autoGroup = guessGroupSpec(t, jx, jy);
+    if (autoGroup) {
+      const curves = splitCurves(t, jx, jy, autoGroup.fn);
+      if (curves.length >= 2) {
+        setMsg("paste-msg", `${t.rows} rows grouped into ${curves.length} curves by ${autoGroup.label}.`, false);
+        runBatch(curves, srcName, origin);
+        return;
+      }
+    }
+    const extra = t.numericCols.length > 2 ? ` Using “${t.header[jx]}” and “${t.header[jy]}”` + (matched ? "." : " (first two numeric columns).") : "";
+    setMsg("paste-msg", `${t.rows} rows read.${extra}`, false);
+    batchState = null; $("batch-block").hidden = true; $("curve-nav").hidden = true;
+    loadSingleDataset(t.col(jx), t.col(jy), srcName, null, origin);
+  } catch (err) { setMsg("paste-msg", err.message, true); }
+});
+
+function setMsg(id, text, isError) { const el = $(id); el.textContent = text; el.className = "msg " + (isError ? "error" : "ok"); }
+
+function cancelPerturbUI() {
+  ++perturbJob;
+  $("btn-perturb").disabled = false;
+  $("btn-perturb-stop").hidden = true;
+  $("perturb-out").hidden = true;
+  $("perturb-status").textContent = "";
+}
+
+function clearResultUI(text) {
+  ++job; current = null; cancelPerturbUI();
+  const v = $("verdict"); v.className = "equation idle"; v.textContent = text || "No fit available for the current data.";
+  $("stats").hidden = true; $("dl").hidden = true; $("rank-block").hidden = true; $("charts").hidden = true; $("flags").textContent = "";
+}
+
+/* ------------------------------------------- active dataset & point muting --- */
+function loadSingleDataset(gdIn, tauIn, source, truth = null, origin = null, presetMuted = null, presetTauMin = 0) {
+  const pairs = gdIn.map((v, i) => [v, tauIn[i]]).filter(p => isFinite(p[0]) && isFinite(p[1]));
+  const bad = pairs.filter(p => !(p[0] > 0 && p[1] > 0)).length;
+  const data = pairs.filter(p => p[0] > 0 && p[1] > 0).sort((a, b) => a[0] - b[0]);
+  const gdAll = data.map(p => p[0]), tauAll = data.map(p => p[1]);
+  if (gdAll.length < 8) {
+    $("filter-box").hidden = true;
+    clearResultUI();
+    setMsg("fit-msg", "At least eight points with positive shear rate and stress are needed (five parameters, the error variance and two degrees of freedom).", true);
+    return;
+  }
+  rawDataset = { gdAll, tauAll, bad, muted: new Set(presetMuted || []), tauMin: presetTauMin || 0, source, truth, origin };
+  $("f-taumin").value = rawDataset.tauMin > 0 ? String(rawDataset.tauMin) : "";
+  $("filter-box").hidden = false;
+  customOverlay = false; checkedModels = null;
+  $("shares-member").value = ""; $("det-member").value = "";
+  refitActiveDataset();
+}
+
+function activeMask() {
+  const { gdAll, tauAll, muted, tauMin } = rawDataset;
+  return gdAll.map((_, i) => !muted.has(i) && !(tauMin > 0 && tauAll[i] < tauMin));
+}
+
+function updateFilterBadge() {
+  if (!rawDataset) return;
+  const mask = activeMask(), nAct = mask.filter(Boolean).length, nTot = rawDataset.gdAll.length;
+  const trimmed = nAct < nTot;
+  const b = $("pt-badge");
+  b.textContent = `${nAct} / ${nTot} active`;
+  b.className = "pill" + (trimmed ? " amber" : "");
+  $("btn-reset-pts").disabled = !(rawDataset.muted.size > 0 || rawDataset.tauMin > 0);
+}
+
+$("f-taumin").addEventListener("change", () => {
+  if (!rawDataset) return;
+  rawDataset.tauMin = Math.max(0, +$("f-taumin").value || 0);
+  refitActiveDataset();
+});
+$("btn-drop-lo").addEventListener("click", () => {
+  if (!rawDataset) return;
+  const mask = activeMask(), idx = mask.indexOf(true);
+  if (idx >= 0) { rawDataset.muted.add(idx); refitActiveDataset(); }
+});
+$("btn-drop-hi").addEventListener("click", () => {
+  if (!rawDataset) return;
+  const mask = activeMask(), idx = mask.lastIndexOf(true);
+  if (idx >= 0) { rawDataset.muted.add(idx); refitActiveDataset(); }
+});
+$("btn-reset-pts").addEventListener("click", () => {
+  if (!rawDataset) return;
+  rawDataset.muted.clear(); rawDataset.tauMin = 0; $("f-taumin").value = "";
+  refitActiveDataset();
+});
+
+function togglePointMute(rawIndex) {
+  if (!rawDataset || rawIndex < 0 || rawIndex >= rawDataset.gdAll.length) return;
+  if (rawDataset.muted.has(rawIndex)) rawDataset.muted.delete(rawIndex);
+  else rawDataset.muted.add(rawIndex);
+  refitActiveDataset();
+}
+
+async function refitActiveDataset() {
+  if (!rawDataset) return;
+  updateFilterBadge();
+  const mask = activeMask();
+  const gd = [], tau = [], activeIdx = [], mutedPts = [];
+  rawDataset.gdAll.forEach((g, i) => {
+    if (mask[i]) { gd.push(g); tau.push(rawDataset.tauAll[i]); activeIdx.push(i); }
+    else mutedPts.push({ x: g, y: rawDataset.tauAll[i], rawIndex: i });
+  });
+  if (gd.length < 8) { clearResultUI("Too few active points remaining (at least 8 required)."); setMsg("fit-msg", "Restore muted points or lower τ_min so at least 8 points remain active.", true); return; }
+  if (new Set(gd).size < 6) { clearResultUI("Too few distinct shear rates remaining (at least 6 required)."); setMsg("fit-msg", "At least six distinct active shear rates are needed.", true); return; }
+
+  resetWorker();
+  cancelPerturbUI();
+  const my = ++job;
+  const { opts } = readSolverOpts();
+  const nMuted = rawDataset.gdAll.length - gd.length;
+  setMsg("fit-msg", `Fitting ${gd.length} active points${nMuted ? ` (${nMuted} excluded)` : ""}…`, false);
+  const v = $("verdict"); v.className = "equation idle";
+
+  const t0 = performance.now();
+  try {
+    const R = await execTask("fit", { gd, tau, opts }, p => {
+      if (my === job) v.innerHTML = `<span class="busy">Fitting ${p.label} (${p.step} of ${p.total})…</span>`;
+    }, () => my !== job);
+    if (my !== job) return;
+    const dt = (performance.now() - t0) / 1000;
+    current = { gd, tau, activeIdx, mutedPts, R, source: rawDataset.source, truth: rawDataset.truth, seconds: dt, opts };
+    if (!customOverlay || !checkedModels) {
+      checkedModels = new Set(defaultShown(R).map(f => f.model));
+      customOverlay = false;
+    } else {
+      const avail = new Set(R.fits.map(f => f.model));
+      checkedModels = new Set([...checkedModels].filter(m => avail.has(m)));
+      if (!checkedModels.size) { checkedModels = new Set(defaultShown(R).map(f => f.model)); customOverlay = false; }
+    }
+    current.pipe = initPipeCache(R, tau);
+    initOperatingTw(tau);
+    const bad = rawDataset.bad;
+    setMsg("fit-msg", `${gd.length} points from ${fmt(gd[0], 3)} to ${fmt(gd[gd.length - 1], 3)} s⁻¹ fitted in ${dt.toFixed(2)} s${nMuted ? ` (${nMuted} muted)` : ""}${bad ? `; ${bad} non-positive dropped` : ""}.`, false);
+    if (batchState && batchState.activeIdx >= 0) {
+      // Keep batch row updated if user trims points on an inspected batch curve
+      batchState.items[batchState.activeIdx].R = R;
+      batchState.items[batchState.activeIdx].gd = gd;
+      batchState.items[batchState.activeIdx].tau = tau;
+      renderBatchSummary();
+    }
+    showResult();
+  } catch (err) {
+    if (err.message !== "cancelled") setMsg("fit-msg", err.message, true);
+  }
+}
+
+/* ---------------------------------------------------------- batch fitting --- */
+async function runBatch(curves, source, origin = null, startIndex = 0, startMuted = null, startTauMin = 0) {
+  resetWorker();
+  cancelPerturbUI();
+  const my = ++job;
+  const { opts } = readSolverOpts();
+  const v = $("verdict"); v.className = "equation idle";
+  setMsg("fit-msg", `Batch fitting ${curves.length} curves…`, false);
+  const t0 = performance.now();
+  try {
+    const items = await execTask("batch", { curves, opts }, p => {
+      if (my === job) v.innerHTML = `<span class="busy">Batch fitting curve ${p.step} of ${p.total} (${escHtml(p.label)})…</span>`;
+    }, () => my !== job);
+    if (my !== job) return;
+    const dt = (performance.now() - t0) / 1000;
+    batchState = {
+      source, origin, seconds: dt,
+      rawCurves: curves.map(c => ({ name: c.name, gd: c.gd.slice(), tau: c.tau.slice() })),
+      items,
+      activeIdx: Math.min(Math.max(0, startIndex), items.length - 1),
+    };
+    $("batch-block").hidden = false;
+    $("batch-title").textContent = `Batch comparison — ${items.length} flow curves (${dt.toFixed(2)} s)`;
+    renderBatchSummary();
+    if ((startMuted && startMuted.length) || startTauMin > 0) {
+      const idx = batchState.activeIdx, rawC = batchState.rawCurves[idx], item = batchState.items[idx];
+      $("curve-nav").hidden = false;
+      $("curve-badge").textContent = `Curve ${idx + 1} of ${batchState.items.length}: ${item.name}`;
+      $("btn-prev-curve").disabled = idx === 0;
+      $("btn-next-curve").disabled = idx === batchState.items.length - 1;
+      loadSingleDataset(rawC.gd, rawC.tau, `${item.name} (${batchState.source})`, null, batchState.origin, startMuted, startTauMin);
+    } else {
+      inspectBatchCurve(batchState.activeIdx, false);
+    }
+  } catch (err) {
+    if (err.message !== "cancelled") setMsg("fit-msg", err.message, true);
+  }
+}
+
+function inspectBatchCurve(idx, refit = false) {
+  if (!batchState || idx < 0 || idx >= batchState.items.length) return;
+  batchState.activeIdx = idx;
+  const rawC = batchState.rawCurves[idx], item = batchState.items[idx];
+  $("curve-nav").hidden = false;
+  $("curve-badge").textContent = `Curve ${idx + 1} of ${batchState.items.length}: ${item.name}`;
+  $("btn-prev-curve").disabled = idx === 0;
+  $("btn-next-curve").disabled = idx === batchState.items.length - 1;
+  renderBatchSummary();
+  if (refit) {
+    loadSingleDataset(rawC.gd, rawC.tau, `${item.name} (${batchState.source})`, null, batchState.origin);
+    return;
+  }
+  rawDataset = { gdAll: rawC.gd.slice(), tauAll: rawC.tau.slice(), bad: 0, muted: new Set(), tauMin: 0,
+    source: `${item.name} (${batchState.source})`, truth: null, origin: batchState.origin };
+  $("f-taumin").value = ""; $("filter-box").hidden = false; updateFilterBadge();
+  const { opts } = readSolverOpts();
+  customOverlay = false;
+  $("shares-member").value = ""; $("det-member").value = "";
+  checkedModels = new Set(defaultShown(item.R).map(f => f.model));
+  current = { gd: item.gd, tau: item.tau, activeIdx: item.gd.map((_, i) => i), mutedPts: [], R: item.R,
+    source: rawDataset.source, truth: null, seconds: 0, opts };
+  current.pipe = initPipeCache(item.R, item.tau);
+  initOperatingTw(item.tau);
+  cancelPerturbUI();
+  setMsg("fit-msg", `Inspecting ${item.name} (${item.gd.length} points from ${fmt(item.gd[0], 3)} to ${fmt(item.gd[item.gd.length - 1], 3)} s⁻¹).`, false);
+  showResult();
+}
+
+$("btn-prev-curve").addEventListener("click", () => { if (batchState) inspectBatchCurve(batchState.activeIdx - 1); });
+$("btn-next-curve").addEventListener("click", () => { if (batchState) inspectBatchCurve(batchState.activeIdx + 1); });
+
+function renderBatchSummary() {
+  if (!batchState) return;
+  COLORS["5P"] = css("--ink") || "#16232d";
+  const tb = $("t-batch").querySelector("tbody"); tb.innerHTML = "";
+  batchState.items.forEach((it, idx) => {
+    const R = it.R, w = R.winner;
+    const closeModels = R.close.map(f => f.model).join(", ");
+    const t0s = R.close.map(f => f.tau0).filter(isFinite);
+    const span = t0s.length > 1 ? `${fmt(Math.min(...t0s), 3)}–${fmt(Math.max(...t0s), 3)}` : fmt(w.tau0, 3);
+    const status = R.flag ? "unresolved τ₀" : (w.flags.includes("at bound") ? "at bound" : "no flag");
+    const tr = document.createElement("tr");
+    tr.className = "clickable" + (idx === batchState.activeIdx ? " best" : "");
+    tr.innerHTML = [
+      `<strong>${escHtml(it.name)}</strong>`,
+      it.gd.length,
+      `<span class="sw" style="background:${w.model === "5P" ? "var(--ink)" : COLORS[w.model]}"></span>${w.model}`,
+      fmt(w.tau0, 4),
+      `${closeModels} (${span})`,
+      (100 * w.rms).toFixed(2),
+      status,
+    ].map(c => `<td>${c}</td>`).join("");
+    tr.addEventListener("click", () => inspectBatchCurve(idx));
+    tb.appendChild(tr);
+  });
+  drawBatchChart();
+}
+
+function drawBatchChart() {
+  if (!batchState) return;
+  COLORS["5P"] = css("--ink") || "#16232d";
+  const items = batchState.items, ink = css("--ink-2");
+  const series = [];
+  items.forEach((it, idx) => {
+    const x = idx + 1, R = it.R, w = R.winner;
+    const t0s = R.close.map(f => f.tau0).filter(isFinite);
+    if (t0s.length > 1) {
+      series.push({ type: "line", data: [{ x, y: Math.min(...t0s) }, { x, y: Math.max(...t0s) }], color: ink, width: 2.2, label: idx === 0 ? "ΔAICc < 2 τ₀ span" : "" });
+    }
+    series.push({
+      type: "marker",
+      data: [{ x, y: w.tau0, tip: `${escHtml(it.name)}: ${w.model}, τ₀ = ${fmt(w.tau0, 4)} Pa` }],
+      color: COLORS[w.model], r: idx === batchState.activeIdx ? 6.5 : 5,
+      open: R.flag,
+      onClickPoint: () => inspectBatchCurve(idx),
+    });
+  });
+  const seen = new Set();
+  for (const it of items) {
+    const m = it.R.winner.model;
+    if (!seen.has(m)) { seen.add(m); series.push({ type: "marker", data: [], color: COLORS[m], r: 4.5, label: `${m} selected` }); }
+  }
+  const allY = items.flatMap(it => it.R.close.map(f => f.tau0)).filter(isFinite);
+  const batchEl = $("c-batch"), pwEst = Math.max(220, (batchEl.clientWidth || 620) - 80);
+  const maxChars = Math.floor((pwEst / Math.max(1, items.length)) / 6.8) - 1;
+  const tickStep = maxChars < 4 ? Math.max(1, Math.ceil(items.length / 12)) : 1;
+  const xTicks = [];
+  items.forEach((it, i) => {
+    if (i % tickStep !== 0) return;
+    let lbl = maxChars < 4 ? `#${i + 1}` : it.name.replace(", ", " · ");
+    if (maxChars >= 4 && lbl.length > maxChars && lbl.includes(" = ")) lbl = lbl.split(" = ").slice(1).join(" = ");
+    if (maxChars >= 4 && lbl.length > maxChars) lbl = lbl.slice(0, Math.max(3, maxChars - 1)) + "…";
+    xTicks.push({ v: i + 1, label: lbl });
+  });
+  svgChart(batchEl, {
+    xMin: 0.4, xMax: items.length + 0.6,
+    yMin: Math.min(0, ...allY), yMax: (Math.max(...allY, 1) * 1.18),
+    xTicks,
+    xLabel: "curve (click marker or row to inspect)", yLabel: "yield stress τ₀ (Pa)", legend: "top",
+    series,
+  });
+}
+
+/* Advanced solver drawer buttons */
+$("btn-adv-apply").addEventListener("click", () => {
+  readSolverOpts();
+  if (batchState) runBatch(batchState.rawCurves, batchState.source, batchState.origin, batchState.activeIdx);
+  else if (rawDataset) refitActiveDataset();
+});
+$("btn-adv-reset").addEventListener("click", () => {
+  $("o-mlo").value = "0.1"; $("o-mhi").value = "2.0"; $("o-nlo").value = "0.02"; $("o-nhi").value = "3.0";
+  $("o-edge").value = "0.03"; $("o-nm").value = "77"; $("o-ngrid").value = "600";
+  $("o-cy").checked = true; $("o-keepedge").checked = false;
+  readSolverOpts();
+  if (batchState) runBatch(batchState.rawCurves, batchState.source, batchState.origin, batchState.activeIdx);
+  else if (rawDataset) refitActiveDataset();
+});
+
+/* ------------------------------------------- result display & overlays --- */
+function defaultShown(R) {
+  const s = R.close.slice();
+  if (R.flag && !s.some(f => f.model === R.unscreened.model)) s.push(R.unscreened);
+  return s;
+}
+function activeShown(R) {
+  if (!checkedModels || !checkedModels.size) return defaultShown(R);
+  return R.fits.filter(f => checkedModels.has(f.model));
+}
+function initPipeCache(R, tau) {
+  const lo = Math.max(1e-6, Math.min(...tau) / 3), hi = Math.max(...tau) * 2, tw = [];
+  for (let k = 0; k <= 160; k++) tw.push(lo * Math.pow(hi / lo, k / 160));
+  const out = { tw, curves: {} };
+  for (const f of activeShown(R)) out.curves[f.model] = YF.pipeFlow(f, tw);
+  return out;
+}
+function ensurePipeCurves(models) {
+  if (!current) return;
+  for (const f of models) {
+    if (!current.pipe.curves[f.model]) current.pipe.curves[f.model] = YF.pipeFlow(f, current.pipe.tw);
+  }
+}
+function initOperatingTw(tau) {
+  const tLo = Math.min(...tau), tHi = Math.max(...tau);
+  const geom = Math.sqrt(tLo * tHi);
+  $("p-tw").value = Number(geom.toPrecision(3));
+  $("p-tw-range").value = "55";
+}
+function syncTwSliderFromInput() {
+  if (!current) return;
+  const tw = current.pipe.tw, lo = tw[0], hi = tw[tw.length - 1], val = +$("p-tw").value;
+  if (val > 0) {
+    const pct = 100 * Math.log(Math.min(hi, Math.max(lo, val)) / lo) / Math.log(hi / lo);
+    $("p-tw-range").value = String(Math.min(100, Math.max(0, pct)));
+  }
+}
+
+$("btn-reset-sel").addEventListener("click", () => {
+  if (!current) return;
+  checkedModels = new Set(defaultShown(current.R).map(f => f.model));
+  customOverlay = false;
+  $("btn-reset-sel").hidden = true;
+  showResult();
+});
+
+function populateMemberSelectors(R) {
+  const sm = $("shares-member"), prevS = sm.value;
+  sm.innerHTML = "";
+  for (const f of R.fits) {
+    const o = document.createElement("option");
+    o.value = f.model; o.textContent = `${f.model} (${f.model === R.winner.model ? "selected" : f.excluded ? "excl." : "ΔAICc " + f.dAICc.toFixed(1)})`;
+    sm.appendChild(o);
+  }
+  sm.value = R.fits.some(f => f.model === prevS) ? prevS : R.winner.model;
+
+  const dm = $("det-member"), prevD = dm.value;
+  dm.innerHTML = "";
+  const freeNList = R.fits.filter(f => {
+    const spec = YF.MODELS.find(s => s.key === f.model && (s.nFromM ? f.m < 0 : !(f.m < 0)));
+    return spec && spec.terms.includes("n") && spec.n === null;
+  });
+  for (const f of freeNList) {
+    const o = document.createElement("option");
+    o.value = f.model; o.textContent = `${f.model} at m = ${fmt(f.m, 3)}`;
+    dm.appendChild(o);
+  }
+  const defDet = freeNList.find(f => f.model === R.winner.model) || freeNList[0];
+  dm.value = freeNList.some(f => f.model === prevD) ? prevD : (defDet ? defDet.model : "");
+  dm.hidden = !freeNList.length;
+}
+
+function showResult() {
+  const { gd, R, truth } = current, w = R.winner;
+  COLORS["5P"] = css("--ink") || "#16232d";
+  const v = $("verdict");
+  v.className = "equation" + (R.flag ? " warn" : "");
+  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+  if (R.flag) {
+    v.innerHTML = `Yield stress unresolved by this window`;
+  } else if (w.model === "T0" && w.cy) {
+    v.innerHTML = `Carreau–Yasuda (η<sub>∞</sub> = 0) selected: η₀ = <span class="k">${fmt(w.cy.eta0, 4)}</span><span class="unit">Pa s</span>`;
+  } else if (w.model === "T0") {
+    v.innerHTML = `No-yield-stress member (T0) selected`;
+  } else {
+    v.innerHTML = `${cap(YF.NAMES[w.model])} selected${w.tau0 > 0 ? `: τ₀ = <span class="k">${fmt(w.tau0, 4)}</span><span class="unit">Pa</span>` : " (τ₀ = 0)"}`;
+  }
+  $("stats").hidden = false;
+  $("v-model").textContent = w.model; $("v-label").textContent = w.label;
+  $("v-tau0").textContent = fmt(w.tau0); $("v-mup").textContent = fmt(w.mu_p); $("v-K").textContent = fmt(w.K);
+  $("v-mn").textContent = `${fmt(w.m, 4)}, ${fmt(w.n, 4)}`;
+  $("v-mnnote").textContent = w.cy ? "Carreau–Yasuda branch (m < 0)" : "";
+  $("v-rms").textContent = (100 * w.rms).toFixed(2) + " %";
+  $("v-pts").textContent = `${gd.length} active points` + (current.mutedPts.length ? ` (${current.mutedPts.length} muted)` : "");
+  const close = R.close.map(f => f.model).join(", ");
+  let msg = "";
+  if (R.flag) {
+    const scr = R.fits.find(f => !YF.onEdge(f)) || w;
+    msg = `The best fit overall is ${R.unscreened.model} without a yield stress, with n = ${fmt(R.unscreened.n, 3)} on the edge n → 0: over this window a weak power law imitates a yield stress. The edge rule selects ${scr.model} with τ₀ = ${fmt(scr.tau0, 4)} Pa, but the data cannot tell the two apart. Extend the measurements to lower shear rates before reporting a yield stress.`;
+  } else if (R.close.length > 1) {
+    msg = `Members within ΔAICc < 2: ${close}. Their yield stresses range from ${fmt(Math.min(...R.close.map(f => f.tau0)), 3)} to ${fmt(Math.max(...R.close.map(f => f.tau0)), 3)} Pa; compare their curves and pipe-flow predictions below.`;
+  }
+  if (w.flags.includes("at bound")) msg += (msg ? " " : "") + `Caution: an exponent of the selected ${w.model} fit lies on a bound of its search range, so the fit is not an interior optimum; compare it with the next members in the table.`;
+  if (w.flags.includes("non-monotone")) msg += (msg ? " " : "") + `Caution: the selected Carreau–Yasuda fit has n < 0, so its stress eventually falls with the shear rate.`;
+  if (truth) msg += (msg ? " " : "") + `True model: τ₀ = ${truth.tau0} Pa, μₚ = ${truth.mu_p} Pa s, K = ${truth.K}, m = ${truth.m}, n = ${truth.n}.`;
+  $("flags").textContent = msg;
+  $("flags").className = "flag" + (R.flag ? "" : " info");
+  $("dl").hidden = false;
+  $("btn-reset-sel").hidden = !customOverlay;
+
+  const tb = $("t-rank").querySelector("tbody"); tb.innerHTML = "";
+  for (const f of R.fits) {
+    const tr = document.createElement("tr");
+    if (f.model === w.model) tr.className = "best"; else if (f.excluded) tr.className = "excl";
+    const isChk = checkedModels && checkedModels.has(f.model);
+    const cells = [
+      `<input type="checkbox" data-mchk="${f.model}" aria-label="Plot ${f.model}"${isChk ? " checked" : ""}>`,
+      `<span class="sw" style="background:${f.model === "5P" ? "var(--ink)" : COLORS[f.model]}"></span>${f.model} <span class="lbl">${f.label}</span>`,
+      f.k,
+      f.excluded ? (isFinite(f.dAICc) ? `excl. (${f.dAICc.toFixed(2)})` : "excl.") : f.dAICc.toFixed(2),
+      f.excluded ? "–" : f.weight.toFixed(3),
+      (100 * f.rms).toFixed(3),
+      fmt(f.tau0), fmt(f.mu_p), fmt(f.K), fmt(f.m, 4), fmt(f.n, 4), noteText(f),
+    ];
+    tr.innerHTML = cells.map(c => `<td>${c}</td>`).join("");
+    tb.appendChild(tr);
+  }
+  tb.querySelectorAll("[data-mchk]").forEach(cb => cb.addEventListener("change", () => {
+    const m = cb.dataset.mchk;
+    if (cb.checked) checkedModels.add(m); else checkedModels.delete(m);
+    if (!checkedModels.size) { checkedModels.add(w.model); tb.querySelector(`[data-mchk="${w.model}"]`).checked = true; }
+    customOverlay = true;
+    $("btn-reset-sel").hidden = false;
+    ensurePipeCurves(activeShown(R));
+    drawCharts();
+  }));
+
+  const cy = R.fits.find(f => f.cy);
+  $("cy-note").textContent = cy ? `${cy.model} on the Carreau–Yasuda branch: η₀ = ${fmt(cy.cy.eta0)} Pa s, λ = ${fmt(cy.cy.lam)} s, a = ${fmt(cy.cy.a)}, n = ${fmt(cy.cy.ncy)} (η∞ = 0).` : "";
+  populateMemberSelectors(R);
+  $("rank-block").hidden = false; $("charts").hidden = false;
+  syncTwSliderFromInput();
+  drawCharts();
+}
+
+/* ------------------------------------------------------- SVG charting --- */
+function niceTicks(lo, hi, target = 6) {
+  const span = hi - lo || 1, raw = span / target, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(st => span / st <= target) || mag * 10;
+  const t = []; for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * span; k++) t.push(k === 0 ? 0 : +(k * step).toPrecision(10));
+  return t;
+}
+function logTicks(lo, hi) {
+  const t = [], d0 = Math.floor(Math.log10(lo)), d1 = Math.ceil(Math.log10(hi));
+  const every = Math.max(1, Math.ceil((d1 - d0) / 8)), sub = d1 - d0 <= 2 ? [1, 2, 5] : [1];
+  for (let d = d0; d <= d1; d++) { if ((d - d0) % every) continue; for (const f of sub) { const v = f * Math.pow(10, d); if (v >= lo / 1.0001 && v <= hi * 1.0001) t.push(v); } }
+  return t;
+}
+const fmtTick = v => { const a = Math.abs(v); if (a === 0) return "0"; if (a >= 1e4 || a < 1e-2) { const e = Math.round(Math.log10(a)); if (Math.abs(a / Math.pow(10, e) - 1) < 1e-6) return (v < 0 ? "−" : "") + "1e" + e; return v.toExponential(0); } return Number(v.toPrecision(4)).toString(); };
+
+// series: {type: "points"|"line"|"marker"|"muted", data: [{x,y,rawIndex,tip}], color, label, dash, r, open, width, onClickPoint}
+// opts: xLog, yScale ("lin"|"log"|"symlog"), linthresh, bands [[x0,x1]], vLines, hLines, xTicks, xLabel, yLabel, legend ("left"|"right"|"top"), xMin, xMax, yMin, yMax
+function svgChart(el, o) {
+  const W = Math.max(300, el.clientWidth || 620), H = Math.max(170, el.clientHeight || 300);
+  const ml = 64, mr = 16, mb = 42, pw = W - ml - mr;
+  const legW = s => 26 + 6.5 * s.label.length + 16, topPos = [];
+  if (o.legend === "top") { let x = ml, row = 0; for (const s of o.series.filter(s => s.label)) { if (x > ml && x + legW(s) > ml + pw) { x = ml; row++; } topPos.push([x, 14 + 17 * row]); x += legW(s); } }
+  const mt = o.legend === "top" && topPos.length ? topPos[topPos.length - 1][1] + 12 : 12, ph = H - mt - mb;
+  const ys = o.yScale || "lin", c = o.linthresh || 1e-3;
+  const fy = ys === "log" ? (v => v > 0 ? Math.log10(v) : NaN) : ys === "symlog" ? (v => Math.sign(v) * Math.log10(1 + Math.abs(v) / c)) : (v => v);
+  const invY = Y => ys === "log" ? Math.pow(10, Y) : ys === "symlog" ? Math.sign(Y) * c * (Math.pow(10, Math.abs(Y)) - 1) : Y;
+  const fx = o.xLog ? (v => v > 0 ? Math.log10(v) : NaN) : (v => v);
+  const invX = X => o.xLog ? Math.pow(10, X) : X;
+  const inX = p => (o.xMin === undefined || p.x >= o.xMin) && (o.xMax === undefined || p.x <= o.xMax);
+  const all = o.series.flatMap(s => s.data).filter(p => isFinite(fx(p.x)) && isFinite(fy(p.y)) && inX(p));
+  if (!all.length) { el.innerHTML = ""; return; }
+  let x0 = o.xMin ?? Math.min(...all.map(p => p.x)), x1 = o.xMax ?? Math.max(...all.map(p => p.x));
+  let Y0 = o.yMin !== undefined ? fy(o.yMin) : Math.min(...all.map(p => fy(p.y))), Y1 = o.yMax !== undefined ? fy(o.yMax) : Math.max(...all.map(p => fy(p.y)));
+  if (Y1 === Y0) { Y1 += 1; Y0 -= 1; }
+  const pad = 0.06 * (Y1 - Y0); if (o.yMin === undefined) Y0 -= pad; if (o.yMax === undefined) Y1 += pad;
+  let X0 = fx(x0), X1 = fx(x1);
+  if (X1 === X0) { X0 -= 1; X1 += 1; x0 = invX(X0); x1 = invX(X1); }
+  const sx = v => ml + pw * (fx(v) - X0) / (X1 - X0), sy = v => mt + ph * (1 - (fy(v) - Y0) / (Y1 - Y0));
+  const ns = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = mk("svg", { viewBox: `0 0 ${W} ${H}` }); el.innerHTML = ""; el.appendChild(svg);
+
+  for (const [b0, b1] of (o.bands || [])) {
+    if (!(isFinite(fx(b0)) && isFinite(fx(b1)))) continue;
+    const xa = Math.max(ml, sx(b0)), xb = Math.min(ml + pw, sx(b1));
+    if (xb > xa) svg.appendChild(mk("rect", { x: xa, y: mt, width: xb - xa, height: ph, fill: css("--surface-2") }));
+  }
+
+  const xt = o.xTicks ? o.xTicks : (o.xLog ? logTicks(x0, x1) : niceTicks(x0, x1)).map(v => ({ v, label: fmtTick(v) }));
+  let yt;
+  if (ys === "log") yt = logTicks(Math.pow(10, Y0), Math.pow(10, Y1));
+  else if (ys === "symlog") {
+    const lo = invY(Y0), hi = invY(Y1);
+    yt = [0]; const k0 = Math.ceil(Math.log10(c)), kmax = Math.floor(Math.log10(Math.max(Math.abs(lo), Math.abs(hi))));
+    const every = Math.max(1, Math.ceil((kmax - k0 + 1) / 4));
+    for (let k = kmax; k >= k0; k -= every) { const v = Math.pow(10, k); if (v <= hi) yt.push(v); if (-v >= lo) yt.push(-v); }
+  } else yt = niceTicks(Y0, Y1);
+
+  for (const tk of xt) {
+    const X = sx(tk.v); if (X < ml - 1 || X > ml + pw + 1) continue;
+    svg.appendChild(mk("line", { x1: X, x2: X, y1: mt, y2: mt + ph, class: "grid" }));
+    const t = mk("text", { x: X, y: mt + ph + 16, "text-anchor": "middle" }); t.textContent = tk.label; svg.appendChild(t);
+  }
+  for (const v of yt) {
+    const Y = sy(v); if (Y < mt - 1 || Y > mt + ph + 1) continue;
+    svg.appendChild(mk("line", { x1: ml, x2: ml + pw, y1: Y, y2: Y, class: "grid" }));
+    const t = mk("text", { x: ml - 6, y: Y + 4, "text-anchor": "end" }); t.textContent = fmtTick(v); svg.appendChild(t);
+  }
+  svg.appendChild(mk("rect", { x: ml, y: mt, width: pw, height: ph, fill: "none", class: "axis" }));
+  const xl = mk("text", { x: ml + pw / 2, y: H - 6, "text-anchor": "middle" }); xl.textContent = o.xLabel || ""; svg.appendChild(xl);
+  const yl = mk("text", { x: 14, y: mt + ph / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${mt + ph / 2})` }); yl.textContent = o.yLabel || ""; svg.appendChild(yl);
+
+  const clip = mk("clipPath", { id: "clip-" + el.id }); clip.appendChild(mk("rect", { x: ml, y: mt, width: pw, height: ph })); svg.appendChild(clip);
+  const g = mk("g", { "clip-path": `url(#clip-${el.id})` }); svg.appendChild(g);
+
+  const vRows = [];
+  for (const vl of (o.vLines || [])) {
+    if (!isFinite(fx(vl.x))) continue;
+    const X = sx(vl.x);
+    if (X >= ml && X <= ml + pw) {
+      g.appendChild(mk("line", { x1: X, x2: X, y1: mt, y2: mt + ph, stroke: vl.color || css("--ink-3"), "stroke-width": 1.3, "stroke-dasharray": vl.dash || "4 3" }));
+      if (vl.label) {
+        const endAnchor = X > ml + pw - 72;
+        const tx = endAnchor ? Math.max(ml + 4, X - 4) : Math.min(ml + pw - 4, X + 4);
+        const wEst = 6.6 * vl.label.length + 8;
+        const iLo = endAnchor ? tx - wEst : tx - 2, iHi = endAnchor ? tx + 2 : tx + wEst;
+        let row = 0;
+        while (vRows[row] && vRows[row].some(([a, b]) => iLo < b && iHi > a) && mt + 13 + 14 * (row + 1) <= mt + ph - 6) row++;
+        if (!vRows[row]) vRows[row] = [];
+        vRows[row].push([iLo, iHi]);
+        const lt = mk("text", { x: tx, y: mt + 13 + 14 * row, "text-anchor": endAnchor ? "end" : "start", fill: vl.color || css("--ink-2") });
+        lt.style.fontSize = "11px"; lt.textContent = vl.label; g.appendChild(lt);
+      }
+    }
+  }
+  for (const hl of (o.hLines || [])) {
+    if (!isFinite(fy(hl.y))) continue;
+    const Y = sy(hl.y);
+    if (Y >= mt && Y <= mt + ph) {
+      g.appendChild(mk("line", { x1: ml, x2: ml + pw, y1: Y, y2: Y, stroke: hl.color || css("--amber"), "stroke-width": 1.3, "stroke-dasharray": hl.dash || "5 4" }));
+      if (hl.label) {
+        const lt = mk("text", { x: ml + pw - 6, y: Math.max(mt + 12, Y - 4), "text-anchor": "end", fill: hl.color || css("--amber") });
+        lt.style.fontSize = "11px"; lt.textContent = hl.label; g.appendChild(lt);
+      }
+    }
+  }
+
+  let lx = o.legend === "right" ? ml + pw - 195 : ml + 8, ly = mt + 16, kTop = 0;
+  const hitPts = [], lineSeries = [];
+  for (const s of o.series) {
+    if (s.type === "line") {
+      const segs = [];
+      let penDown = false;
+      for (const p of s.data) {
+        if (isFinite(fx(p.x)) && isFinite(fy(p.y))) {
+          segs.push(`${penDown ? "L" : "M"}${sx(p.x).toFixed(1)} ${sy(p.y).toFixed(1)}`);
+          penDown = true;
+        } else {
+          penDown = false;
+        }
+      }
+      if (segs.length) {
+        g.appendChild(mk("path", { d: segs.join(" "), fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-dasharray": s.dash || "none" }));
+        if (s.label) lineSeries.push({ label: s.label, color: s.color, data: s.data });
+      }
+    } else {
+      const d = s.data.filter(p => isFinite(fx(p.x)) && isFinite(fy(p.y)));
+      if (s.type === "muted") {
+        for (const p of d) {
+          const cx = sx(p.x), cy = sy(p.y), r = 3.6;
+          const grp = mk("g", { style: s.onClickPoint ? "cursor:pointer" : "" });
+          grp.appendChild(mk("line", { x1: cx - r, x2: cx + r, y1: cy - r, y2: cy + r, stroke: s.color, "stroke-width": 1.5 }));
+          grp.appendChild(mk("line", { x1: cx - r, x2: cx + r, y1: cy + r, y2: cy - r, stroke: s.color, "stroke-width": 1.5 }));
+          grp.appendChild(mk("circle", { cx, cy, r: 7, fill: "transparent" }));
+          if (s.onClickPoint) grp.addEventListener("click", ev => { ev.stopPropagation(); s.onClickPoint(p); });
+          g.appendChild(grp);
+          hitPts.push({ cx, cy, p, label: "muted point (click to restore)", clickable: Boolean(s.onClickPoint) });
+        }
+      } else {
+        for (const p of d) {
+          const cx = sx(p.x), cy = sy(p.y);
+          const cEl = mk("circle", { cx, cy, r: s.r || 3.5, fill: s.open ? "none" : s.color, stroke: s.color, "stroke-width": s.open ? 1.5 : 0 });
+          if (s.onClickPoint) {
+            const grp = mk("g", { style: "cursor:pointer" });
+            grp.appendChild(cEl);
+            grp.appendChild(mk("circle", { cx, cy, r: 7.5, fill: "transparent" }));
+            grp.addEventListener("click", ev => { ev.stopPropagation(); s.onClickPoint(p); });
+            g.appendChild(grp);
+          } else g.appendChild(cEl);
+          hitPts.push({ cx, cy, p, label: p.tip || s.label || "point", clickable: Boolean(s.onClickPoint) });
+        }
+      }
+    }
+    if (s.label) {
+      if (o.legend === "top") [lx, ly] = topPos[kTop++];
+      if (s.type === "line") {
+        svg.appendChild(mk("line", { x1: lx, x2: lx + 20, y1: ly - 4, y2: ly - 4, stroke: s.color, "stroke-width": 2.2, "stroke-dasharray": s.dash || "none" }));
+      } else if (s.type === "muted") {
+        svg.appendChild(mk("line", { x1: lx + 6, x2: lx + 14, y1: ly - 8, y2: ly, stroke: s.color, "stroke-width": 1.5 }));
+        svg.appendChild(mk("line", { x1: lx + 6, x2: lx + 14, y1: ly, y2: ly - 8, stroke: s.color, "stroke-width": 1.5 }));
+      } else {
+        svg.appendChild(mk("circle", { cx: lx + 10, cy: ly - 4, r: 4, fill: s.open ? "none" : s.color, stroke: s.color, "stroke-width": 1.4 }));
+      }
+      const t = mk("text", { x: lx + 26, y: ly }); t.textContent = s.label; svg.appendChild(t); ly += 17;
+    }
+  }
+
+  /* Interactive hover crosshair & coordinate readout (excluded from SVG/PNG exports) */
+  const xh = mk("g", { "data-noexport": "1", style: "pointer-events:none;display:none" });
+  const vx = mk("line", { y1: mt, y2: mt + ph, stroke: css("--ink-3"), "stroke-width": 1, "stroke-dasharray": "3 3" });
+  const hy = mk("line", { x1: ml, x2: ml + pw, stroke: css("--ink-3"), "stroke-width": 1, "stroke-dasharray": "3 3" });
+  const dotEl = mk("circle", { r: 4.5, fill: "none", stroke: css("--teal"), "stroke-width": 1.8 });
+  xh.appendChild(vx); xh.appendChild(hy); xh.appendChild(dotEl); svg.appendChild(xh);
+  const tip = document.createElement("div"); tip.className = "chart-tip"; tip.hidden = true; el.appendChild(tip);
+
+  svg.addEventListener("mousemove", ev => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const mx = (ev.clientX - rect.left) * (W / rect.width), my = (ev.clientY - rect.top) * (H / rect.height);
+    if (mx < ml || mx > ml + pw || my < mt || my > mt + ph) { xh.style.display = "none"; tip.hidden = true; return; }
+    xh.style.display = "";
+    let best = null, bd = 144; // 12 px radius
+    for (const hp of hitPts) {
+      if (hp.cx < ml || hp.cx > ml + pw || hp.cy < mt || hp.cy > mt + ph) continue;
+      const d2 = (hp.cx - mx) ** 2 + (hp.cy - my) ** 2;
+      if (d2 < bd) { bd = d2; best = hp; }
+    }
+    if (best) {
+      vx.setAttribute("x1", best.cx); vx.setAttribute("x2", best.cx);
+      hy.setAttribute("y1", best.cy); hy.setAttribute("y2", best.cy);
+      dotEl.setAttribute("cx", best.cx); dotEl.setAttribute("cy", best.cy); dotEl.style.display = "";
+      tip.innerHTML = best.p.tip ? best.p.tip : `<strong>${best.label}</strong><br>x = ${fmt(best.p.x, 4)}, y = ${fmt(best.p.y, 4)}` + (best.clickable && !best.label.includes("click") ? `<br><span style="color:var(--ink-3)">click to mute</span>` : "");
+    } else {
+      vx.setAttribute("x1", mx); vx.setAttribute("x2", mx);
+      hy.setAttribute("y1", my); hy.setAttribute("y2", my);
+      dotEl.style.display = "none";
+      const xv = invX(X0 + (mx - ml) / pw * (X1 - X0)), yv = invY(Y0 + (1 - (my - mt) / ph) * (Y1 - Y0));
+      let html = `x = ${fmt(xv, 4)}, y = ${fmt(yv, 4)}`;
+      for (const ls of lineSeries.slice(0, 4)) {
+        const d = ls.data;
+        if (d.length >= 2 && xv >= Math.min(d[0].x, d[d.length - 1].x) && xv <= Math.max(d[0].x, d[d.length - 1].x)) {
+          let k = 0; while (k < d.length - 2 && d[k + 1].x < xv) k++;
+          if (isFinite(fx(d[k].x)) && isFinite(fy(d[k].y)) && isFinite(fx(d[k + 1].x)) && isFinite(fy(d[k + 1].y))) {
+            const t = d[k + 1].x !== d[k].x ? (xv - d[k].x) / (d[k + 1].x - d[k].x) : 0;
+            const yi = d[k].y + t * (d[k + 1].y - d[k].y);
+            html += `<br><span style="color:${ls.color}">●</span> ${escHtml(ls.label.split(" ")[0])}: ${fmt(yi, 4)}`;
+          }
+        }
+      }
+      tip.innerHTML = html;
+    }
+    tip.hidden = false;
+    const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+    tip.style.left = (px + 14 + tip.offsetWidth > rect.width ? Math.max(4, px - tip.offsetWidth - 10) : px + 14) + "px";
+    tip.style.top = Math.max(4, Math.min(rect.height - tip.offsetHeight - 4, py - 12)) + "px";
+  });
+  svg.addEventListener("mouseleave", () => { xh.style.display = "none"; tip.hidden = true; });
+}
+
+/* ----------------------------------------------------- drawing all charts --- */
+function drawCharts() {
+  COLORS["5P"] = css("--ink") || "#16232d";
+  if (!current) return;
+  drawFlowChart();
+  drawResidualChart();
+  drawSharesChart();
+  drawPipeWorkbench();
+  drawProfileChart();
+  drawDet();
+}
+
+function drawFlowChart() {
+  const { gd, tau, activeIdx, mutedPts, R } = current, dataC = css("--data"), mutedC = css("--ink-3");
+  const g0 = gd[0], g1 = gd[gd.length - 1], S = activeShown(R);
+  const lab = f => `${f.model}${f.model === R.winner.model ? " (selected)" : f.excluded ? " (edge, excl.)" : ""}`;
+  if (flowView === "lin") {
+    const hi = g1 * 1.06, lo = 0;
+    const curve = f => { const c = []; for (let k = 0; k <= 260; k++) { const g = k === 0 ? Math.min(1e-9, g0 / 1e4) : hi * k / 260; c.push({ x: k === 0 ? 0 : g, y: YF.predict(f, g) }); } return c; };
+    svgChart($("c-fit"), {
+      xLog: false, yScale: "lin", xMin: 0, xMax: hi, yMin: 0, yMax: Math.max(...tau) * 1.12,
+      xLabel: "shear rate (1/s)", yLabel: "shear stress (Pa)", bands: [[g0, g1]], legend: "top",
+      series: [
+        { type: "points", data: gd.map((g, i) => ({ x: g, y: tau[i], rawIndex: activeIdx[i] })), color: dataC, open: true, label: "data", onClickPoint: p => togglePointMute(p.rawIndex) },
+        ...(mutedPts.length ? [{ type: "muted", data: mutedPts, color: mutedC, label: "muted", onClickPoint: p => togglePointMute(p.rawIndex) }] : []),
+        ...S.map(f => ({ type: "line", data: curve(f), color: COLORS[f.model], width: f.model === R.winner.model ? 2.8 : 1.8, dash: f.excluded ? "7 4" : "none", label: lab(f) })),
+      ],
+    });
+  } else if (flowView === "eta") {
+    const lo = g0 / 100, hi = g1 * 10;
+    const curve = f => { const c = []; for (let k = 0; k <= 300; k++) { const g = lo * Math.pow(hi / lo, k / 300); c.push({ x: g, y: YF.predict(f, g) / g }); } return c; };
+    const etaData = gd.map((g, i) => ({ x: g, y: tau[i] / g, rawIndex: activeIdx[i] }));
+    const etaMuted = mutedPts.map(p => ({ x: p.x, y: p.y / p.x, rawIndex: p.rawIndex }));
+    svgChart($("c-fit"), {
+      xLog: true, yScale: "log", xLabel: "shear rate (1/s)", yLabel: "apparent viscosity η = τ/γ̇ (Pa s)", bands: [[g0, g1]], legend: "top",
+      series: [
+        { type: "points", data: etaData, color: dataC, open: true, label: "data", onClickPoint: p => togglePointMute(p.rawIndex) },
+        ...(etaMuted.length ? [{ type: "muted", data: etaMuted, color: mutedC, label: "muted", onClickPoint: p => togglePointMute(p.rawIndex) }] : []),
+        ...S.map(f => ({ type: "line", data: curve(f), color: COLORS[f.model], width: f.model === R.winner.model ? 2.8 : 1.8, dash: f.excluded ? "7 4" : "none", label: lab(f) })),
+      ],
+    });
+  } else {
+    const lo = g0 / 100, hi = g1 * 10, tmin = Math.min(...tau);
+    const curve = f => { const c = []; for (let k = 0; k <= 300; k++) { const g = lo * Math.pow(hi / lo, k / 300); c.push({ x: g, y: YF.predict(f, g) }); } return c; };
+    svgChart($("c-fit"), {
+      xLog: true, yScale: "log", xLabel: "shear rate (1/s)", yLabel: "shear stress (Pa)", bands: [[g0, g1]], legend: "top",
+      yMin: Math.min(tmin / 3, ...S.filter(f => f.tau0 > 0).map(f => f.tau0 / 1.5)), yMax: Math.max(...tau) * 2,
+      series: [
+        { type: "points", data: gd.map((g, i) => ({ x: g, y: tau[i], rawIndex: activeIdx[i] })), color: dataC, open: true, label: "data", onClickPoint: p => togglePointMute(p.rawIndex) },
+        ...(mutedPts.length ? [{ type: "muted", data: mutedPts, color: mutedC, label: "muted", onClickPoint: p => togglePointMute(p.rawIndex) }] : []),
+        ...S.map(f => ({ type: "line", data: curve(f), color: COLORS[f.model], width: f.model === R.winner.model ? 2.8 : 1.8, dash: f.excluded ? "7 4" : "none", label: lab(f) })),
+      ],
+    });
+  }
+}
+
+function drawResidualChart() {
+  const { gd, tau, activeIdx, mutedPts, R } = current, ink = css("--ink-2"), mutedC = css("--ink-3");
+  const g0 = gd[0], g1 = gd[gd.length - 1], S = activeShown(R);
+  const series = [{ type: "line", data: [{ x: g0, y: 0 }, { x: g1, y: 0 }], color: ink, width: 1 }];
+  for (const f of S) {
+    series.push({
+      type: "points",
+      data: gd.map((g, i) => ({ x: g, y: 100 * (YF.predict(f, g) / tau[i] - 1), rawIndex: activeIdx[i] })),
+      color: COLORS[f.model], r: f.model === R.winner.model ? 3.5 : 2.7, open: f.model !== R.winner.model,
+      label: S.length > 1 ? f.model : "",
+      onClickPoint: p => togglePointMute(p.rawIndex),
+    });
+  }
+  if (mutedPts.length) {
+    series.push({
+      type: "muted",
+      data: mutedPts.map(p => ({ x: p.x, y: 100 * (YF.predict(R.winner, p.x) / p.y - 1), rawIndex: p.rawIndex })),
+      color: mutedC, label: "muted", onClickPoint: p => togglePointMute(p.rawIndex),
+    });
+  }
+  svgChart($("c-res"), { xLog: true, xLabel: "shear rate (1/s)", yLabel: "relative residual (%)", legend: "top", series });
+}
+
+function drawSharesChart() {
+  const { gd, tau, R } = current, g0 = gd[0], g1 = gd[gd.length - 1];
+  const mKey = $("shares-member").value || R.winner.model;
+  const f = R.fits.find(x => x.model === mKey) || R.winner;
+  const cx = YF.crossovers(f);
+  const lo = Math.min(g0 / 100, ...[cx.gK, cx.gMu, cx.gMuK].filter(v => isFinite(v) && v > g0 / 1e4).map(v => v / 3));
+  const hi = Math.max(g1 * 100, ...[cx.gK, cx.gMu, cx.gMuK].filter(v => isFinite(v) && v < g1 * 1e4).map(v => v * 3));
+  const grid = []; for (let k = 0; k <= 280; k++) grid.push(lo * Math.pow(hi / lo, k / 280));
+  const sh = YF.termShares(f, grid);
+
+  // Non-colliding term-share palette matching Paper Fig. 2(c) (outside member colours)
+  const dark = isDarkActive();
+  const yieldCol = css("--ink-2") || "#4D4D4D";
+  const plasticCol = dark ? "#9e99e0" : "#7570B3";
+  const powerCol = dark ? "#d9a441" : "#A6761D";
+
+  // Crossover strip
+  const strip = $("cx-strip"); strip.innerHTML = "";
+  const items = [
+    ["γ̇_K (yield = power-law)", cx.gK, powerCol],
+    ["γ̇_μ = τ₀/μₚ (yield = plastic)", cx.gMu, yieldCol],
+    [f.m < 0 ? "1/λ (CY knee)" : "γ̇_μK (power-law = plastic)", cx.gMuK, plasticCol],
+  ];
+  const vLines = [];
+  for (const [title, val, col] of items) {
+    if (!isFinite(val)) continue;
+    const inside = val >= g0 && val <= g1;
+    const div = document.createElement("div");
+    div.className = "cx-card";
+    div.innerHTML = `<strong>${title.split(" ")[0]}</strong> = ${fmt(val, 3)} s⁻¹ <span class="pill ${inside ? "teal" : "amber"}">${inside ? "in window" : (val < g0 ? "below window" : "above window")}</span>`;
+    strip.appendChild(div);
+    vLines.push({ x: val, color: col, dash: "4 3", label: title.split(" ")[0] });
+  }
+  if (isFinite(cx.sepDecades)) {
+    const div = document.createElement("div");
+    div.className = "cx-card";
+    div.innerHTML = `Regime separation log₁₀(γ̇_μK / γ̇_K) = <strong>${cx.sepDecades.toFixed(2)} decades</strong>`;
+    strip.appendChild(div);
+  }
+
+  if (sharesView === "slope") {
+    const sMin = Math.min(0, ...sh.map(p => p.slope)), sMax = Math.max(1.05, ...sh.map(p => p.slope));
+    svgChart($("c-shares"), {
+      xLog: true, yMin: sMin - 0.05 * (sMax - sMin), yMax: sMax + 0.05 * (sMax - sMin),
+      xLabel: "shear rate (1/s)", yLabel: "d ln τ / d ln γ̇", bands: [[g0, g1]], vLines, legend: "top",
+      series: [{ type: "line", data: sh.map(p => ({ x: p.g, y: p.slope })), color: COLORS[f.model], width: 2.5, label: `${f.model} local log–log slope` }],
+    });
+  } else {
+    const sList = [];
+    if (f.A > 0 && f.m > 0) sList.push({ type: "line", data: sh.map(p => ({ x: p.g, y: p.w1 })), color: yieldCol, width: 2.3, label: "yield τ₀ᵐ" });
+    if (f.B > 0) sList.push({ type: "line", data: sh.map(p => ({ x: p.g, y: p.w2 })), color: plasticCol, width: 2.3, dash: "7 4", label: f.m < 0 ? "Newtonian plateau (η₀γ̇)ᵐ" : "plastic (μₚγ̇)ᵐ" });
+    if (isFinite(f.n) && f.C > 0) sList.push({ type: "line", data: sh.map(p => ({ x: p.g, y: p.w3 })), color: powerCol, width: 2.3, dash: "3 2.5", label: "power-law Kγ̇ⁿ" });
+    svgChart($("c-shares"), {
+      xLog: true, yMin: -0.03, yMax: 1.05,
+      xLabel: "shear rate (1/s)", yLabel: "term share in τᵐ", bands: [[g0, g1]], vLines, legend: "top",
+      series: sList,
+    });
+  }
+  $("advisor-box").textContent = YF.nextMeasurement(R, gd, tau);
+}
+
+function drawPipeWorkbench() {
+  const { gd, tau, R, pipe } = current;
+  const S = activeShown(R);
+  ensurePipeCurves(S);
+  const D_mm = Math.max(0.1, +$("p-D").value || 25), L_m = Math.max(0.01, +$("p-L").value || 10), rho = Math.max(1, +$("p-rho").value || 1000);
+  const twOp = Math.max(1e-6, +$("p-tw").value || Math.sqrt(Math.min(...tau) * Math.max(...tau)));
+  const g0 = gd[0], g1 = gd[gd.length - 1], pmin = Math.min(...tau), pmax = Math.max(...tau);
+  const lab = f => `${f.model}${f.model === R.winner.model ? " (selected)" : f.excluded ? " (excl.)" : ""}`;
+
+  // Operating point evaluation for selected winner + velocity profiles for all active members
+  const profW = YF.pipeVelocityProfile(R.winner, twOp);
+  const engW = YF.pipeEngineering(profW.gdotApp, twOp, { D_mm, L_m, rho });
+  const rd = $("pipe-readout");
+  const reTag = !profW.flowing ? `<span class="pill amber">below yield stress (no flow)</span>`
+    : engW.turbulentWarning ? `<span class="pill amber">Re_eff = ${fmt(engW.Re_eff, 3)} &gt; 2100 (transitional/turbulent!)</span>`
+    : `<span class="pill teal">Re_eff = ${fmt(engW.Re_eff, 3)} (laminar)</span>`;
+  rd.innerHTML = [
+    `<span>Selected <strong>${R.winner.model}</strong> at τ<sub>w</sub> = <strong>${fmt(twOp, 4)} Pa</strong>:</span>`,
+    `<span>Δp = <strong>${fmt(engW.dp_kPa, 4)} kPa</strong></span>`,
+    `<span>Q = <strong>${fmt(engW.Q_L_min, 4)} L/min</strong></span>`,
+    `<span>U = <strong>${fmt(engW.U_m_s, 3)} m/s</strong></span>`,
+    `<span>Plug r₀/R = <strong>${(100 * profW.plugRatio).toFixed(1)}%</strong></span>`,
+    reTag,
+  ].join("");
+
+  if (pipeView === "eng") {
+    const dpScale = w => YF.pipeEngineering(0, w, { D_mm, L_m, rho }).dp_kPa;
+    const qScale = gApp => YF.pipeEngineering(gApp, twOp, { D_mm, L_m, rho }).Q_L_min;
+    svgChart($("c-pipe"), {
+      xLog: true, yScale: "log", xLabel: "pressure drop Δp (kPa)", yLabel: "flow rate Q (L/min)", legend: "top",
+      bands: [[dpScale(pmin), dpScale(pmax)]],
+      vLines: [{ x: dpScale(twOp), color: css("--amber"), dash: "4 3", label: "operating Δp" }],
+      xMin: dpScale(pipe.tw[0]), xMax: dpScale(pipe.tw[pipe.tw.length - 1]),
+      yMin: Math.max(1e-8, qScale(Math.max(1e-6 * g1, g0 / 1000))), yMax: qScale(g1 * 30),
+      series: S.map(f => ({
+        type: "line",
+        data: pipe.tw.map((w, k) => { const y = qScale(pipe.curves[f.model][k]); return { x: dpScale(w), y: y > 0 ? y : NaN }; }),
+        color: COLORS[f.model], width: f.model === R.winner.model ? 2.8 : 1.8, dash: f.excluded ? "7 4" : "none", label: lab(f),
+      })),
+    });
+  } else {
+    svgChart($("c-pipe"), {
+      xLog: true, yScale: "log", xLabel: "wall shear stress τw (Pa)", yLabel: "4Q/(πR³) (1/s)", legend: "top",
+      bands: [[pmin, pmax]],
+      vLines: [{ x: twOp, color: css("--amber"), dash: "4 3", label: "operating τw" }],
+      xMin: pipe.tw[0], xMax: pipe.tw[pipe.tw.length - 1],
+      yMin: Math.max(1e-6 * g1, g0 / 1000), yMax: g1 * 30,
+      series: S.map(f => ({
+        type: "line",
+        data: pipe.tw.map((w, k) => { const y = pipe.curves[f.model][k]; return { x: w, y: y > 0 ? y : NaN }; }),
+        color: COLORS[f.model], width: f.model === R.winner.model ? 2.8 : 1.8, dash: f.excluded ? "7 4" : "none", label: lab(f),
+      })),
+    });
+  }
+
+  // Radial velocity profile u(r)/U vs r/R
+  const velSeries = [];
+  let uMax = 2.05;
+  for (const f of S) {
+    const vp = f.model === R.winner.model ? profW : YF.pipeVelocityProfile(f, twOp);
+    if (vp.flowing && vp.xi.length) {
+      uMax = Math.max(uMax, ...vp.uOverU.map(u => u * 1.08));
+      velSeries.push({
+        type: "line",
+        data: vp.xi.map((x, k) => ({ x, y: vp.uOverU[k] })),
+        color: COLORS[f.model], width: f.model === R.winner.model ? 2.8 : 1.8, dash: f.excluded ? "7 4" : "none",
+        label: `${f.model}${vp.plugRatio > 0 ? ` (plug ${(100 * vp.plugRatio).toFixed(0)}%)` : ""}`,
+      });
+    }
+  }
+  if (!velSeries.length) {
+    velSeries.push({ type: "line", data: [{ x: 0, y: 0 }, { x: 1, y: 0 }], color: css("--amber"), width: 2, label: "no flow (τw ≤ τ₀)" });
+  }
+  const plugBands = profW.flowing && profW.plugRatio > 0 ? [[0, profW.plugRatio]] : [];
+  const plugLines = profW.flowing && profW.plugRatio > 0 && profW.plugRatio < 1
+    ? [{ x: profW.plugRatio, color: css("--teal"), dash: "3 3", label: "r₀/R" }] : [];
+  svgChart($("c-vel"), {
+    xMin: 0, xMax: 1, yMin: 0, yMax: uMax,
+    xLabel: "radial position r / R (0 = centre, 1 = wall)", yLabel: "normalized velocity u(r) / U",
+    bands: plugBands, vLines: plugLines, legend: "top",
+    series: velSeries,
+  });
+}
+
+function drawProfileChart() {
+  const { R } = current, ink = css("--ink-2"), amber = css("--amber");
+  const showNeg = R.winner.m < 0;
+  const prof = R.fits.filter(f => f.mGrid.length > 1 && (showNeg ? f.mGrid[0] < 0 : f.mGrid[0] > 0));
+  const smin = Math.min(...R.fits.map(f => f.S));
+  const nuRef = Math.max(1, R.winner.N - R.winner.k);
+  const thr = 1 + YF.fCrit95(nuRef) / nuRef;
+  const cis = prof.map(f => {
+    const ci = YF.profileCI(f);
+    if (!ci) return null;
+    return `${f.model}: [${ci.loOpen ? "≤" : ""}${fmt(ci.lo, 3)}, ${ci.hiOpen ? "≥" : ""}${fmt(ci.hi, 3)}]`;
+  }).filter(Boolean);
+  $("prof-note").textContent = `Smallest sum of squares S(m)/S_min across the ${showNeg ? "negative-m Carreau–Yasuda" : "positive-m"} grid. Dashed line: 95% F-threshold (${thr.toFixed(3)}).`
+    + (cis.length ? ` 95% profile intervals for m — ${cis.join("; ")}.` : "");
+  svgChart($("c-prof"), {
+    yScale: "log", xLabel: showNeg ? "exponent m (Carreau–Yasuda branch, m < 0)" : "exponent m", yLabel: "S(m) / S_min", legend: "top",
+    hLines: [{ y: thr, color: amber, dash: "5 4", label: `95% CI (${thr.toFixed(2)})` }],
+    series: [
+      ...prof.map(f => ({ type: "line", data: f.mGrid.map((m, j) => ({ x: m, y: Math.max(f.prof[j], 1e-32 * f.N) / Math.max(smin, 1e-32 * f.N) })), color: COLORS[f.model], width: 2, dash: f.excluded ? "7 4" : "none", label: f.model + (f.excluded ? " (excluded)" : "") })),
+      { type: "marker", data: prof.map(f => ({ x: f.m, y: Math.max(f.S, 1e-32 * f.N) / Math.max(smin, 1e-32 * f.N) })), color: ink, r: 4 },
+    ],
+  });
+}
+
+function drawDet() {
+  const { gd, tau, R, opts } = current, ink = css("--ink-2"), amber = css("--amber"), teal = css("--teal");
+  const o = YF.resolveOpts(opts);
+  const freeN = f => { const spec = YF.MODELS.find(s => s.key === f.model && (s.nFromM ? f.m < 0 : !(f.m < 0))); return spec && spec.terms.includes("n") && spec.n === null ? spec : null; };
+  const chosenKey = $("det-member").value;
+  const f = R.fits.find(x => x.model === chosenKey && freeN(x)) || [R.winner, ...R.fits].find(freeN);
+  const spec = f ? freeN(f) : null;
+  if (!f) { $("c-det").innerHTML = ""; $("det-note").textContent = "No member with a free exponent n was fitted."; return; }
+  const lo = spec.nFromM ? f.m + o.aLo : o.nLo, hi = spec.nFromM ? f.m + o.aHi : o.nHi, ns = [];
+  for (let k = 0; k < 600; k++) ns.push(lo + (hi - lo) * k / 599);
+  const F = YF.detCurve(gd, tau, spec, f.m, ns);
+  const bands = [];
+  if (spec.terms.includes("m") && f.m > lo && f.m < hi) bands.push([f.m - 0.02, f.m + 0.02]);
+  if (spec.terms.includes("1") && !spec.nFromM) bands.push([lo, Math.max(lo, 0.02)]);
+  const env = F.map((_, k) => { let e = 0; for (let j = Math.max(0, k - 30); j <= Math.min(F.length - 1, k + 30); j++) e = Math.max(e, Math.abs(F[j])); return e || 1; });
+  svgChart($("c-det"), {
+    xLabel: "exponent n", yLabel: "F(n), locally scaled", bands, yMin: -1.08, yMax: 1.08, legend: "top",
+    series: [
+      { type: "line", data: [{ x: lo, y: 0 }, { x: hi, y: 0 }], color: ink, width: 1 },
+      { type: "line", data: ns.map((n, k) => ({ x: n, y: F[k] / env[k] })), color: teal, width: 2.2, label: `${f.model} at m = ${fmt(f.m, 4)}` },
+      { type: "marker", data: [{ x: f.n, y: 0 }], color: amber, r: 5.5, label: `fitted n = ${fmt(f.n, 4)}` },
+    ],
+  });
+  $("det-note").textContent = `For ${f.model}${f.model === R.winner.model ? " (selected)" : ""} at m = ${fmt(f.m, 4)}. A root where F crosses 0 from − to + is a minimum of S(n); shaded regions mark coinciding-column singularities (n = m or n = 0) whose spurious sign changes are skipped.`;
+}
+
+/* Chart view switchers & controls */
+document.querySelectorAll("[data-fview]").forEach(b => b.addEventListener("click", () => {
+  flowView = b.dataset.fview;
+  document.querySelectorAll("[data-fview]").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+  if (current) drawFlowChart();
+}));
+document.querySelectorAll("[data-sview]").forEach(b => b.addEventListener("click", () => {
+  sharesView = b.dataset.sview;
+  document.querySelectorAll("[data-sview]").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+  if (current) drawSharesChart();
+}));
+$("shares-member").addEventListener("change", () => { if (current) drawSharesChart(); });
+$("det-member").addEventListener("change", () => { if (current) drawDet(); });
+
+document.querySelectorAll("[data-pview]").forEach(b => b.addEventListener("click", () => {
+  pipeView = b.dataset.pview;
+  document.querySelectorAll("[data-pview]").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+  if (current) drawPipeWorkbench();
+}));
+["p-D", "p-L", "p-rho"].forEach(id => $(id).addEventListener("input", () => { if (current) drawPipeWorkbench(); }));
+$("p-tw").addEventListener("input", () => { syncTwSliderFromInput(); if (current) drawPipeWorkbench(); });
+$("p-tw-range").addEventListener("input", () => {
+  if (!current) return;
+  const tw = current.pipe.tw, lo = tw[0], hi = tw[tw.length - 1], pct = +$("p-tw-range").value / 100;
+  $("p-tw").value = Number((lo * Math.pow(hi / lo, pct)).toPrecision(3));
+  drawPipeWorkbench();
+});
+
+/* ------------------------------------------- perturbation robustness UI --- */
+$("btn-perturb").addEventListener("click", async () => {
+  if (!current) return;
+  const copies = Math.min(500, Math.max(10, Math.round(+$("b-copies").value || 50)));
+  const noisePct = Math.max(0.01, +$("b-noise").value || 0.5);
+  const seed = Math.round(+$("b-seed").value || 42);
+  const my = ++perturbJob;
+  $("btn-perturb").disabled = true; $("btn-perturb-stop").hidden = false;
+  $("perturb-status").textContent = `Running 0 / ${copies}…`;
+  try {
+    const res = await execTask("perturb", { gd: current.gd, tau: current.tau, copies, noisePct, seed, opts: current.opts }, p => {
+      if (my === perturbJob) $("perturb-status").textContent = `Running ${p.step} / ${p.total}…`;
+    }, () => my !== perturbJob);
+    if (my !== perturbJob) return;
+    $("perturb-status").textContent = `Done (${copies} copies at ±${noisePct}%).`;
+    const entries = Object.entries(res.wins).sort((a, b) => b[1] - a[1]);
+    const winList = entries.map(([m, c]) => `<span class="pill"><span class="sw" style="background:${m === "5P" ? "var(--ink)" : COLORS[m]}"></span><strong>${m}</strong>: ${c}/${copies} (${Math.round(100 * c / copies)}%)</span>`).join(" ");
+    const ws = res.winStats, as = res.avgStats;
+    const out = $("perturb-out");
+    out.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${winList}</div>
+      <div class="readout-strip">
+        <span>Selected τ₀ (p10 / median / p90): <strong>${fmt(ws.p10, 3)} / ${fmt(ws.p50, 3)} / ${fmt(ws.p90, 3)} Pa</strong></span>
+        <span>Akaike-averaged τ̄₀ (p10 / median / p90): <strong>${fmt(as.p10, 3)} / ${fmt(as.p50, 3)} / ${fmt(as.p90, 3)} Pa</strong></span>
+        <span>Unresolved-τ₀ flag rate: <strong>${res.flagCount}/${copies} (${Math.round(100 * res.flagCount / copies)}%)</strong></span>
+      </div>`;
+    out.hidden = false;
+  } catch (err) {
+    if (err.message === "cancelled") $("perturb-status").textContent = "Cancelled.";
+    else $("perturb-status").textContent = err.message;
+  } finally {
+    if (my === perturbJob) { $("btn-perturb").disabled = false; $("btn-perturb-stop").hidden = true; }
+  }
+});
+$("btn-perturb-stop").addEventListener("click", () => {
+  ++perturbJob;
+  resetWorker();
+  $("btn-perturb").disabled = false; $("btn-perturb-stop").hidden = true;
+  $("perturb-status").textContent = "Cancelled.";
+});
+
+window.addEventListener("resize", () => { if (batchState && !$("batch-block").hidden) drawBatchChart(); if (current) drawCharts(); });
+if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (batchState && !$("batch-block").hidden) drawBatchChart(); if (current) drawCharts(); });
+
+/* ------------------------------------------- SVG/PNG, LaTeX, Python, URL --- */
+function serializeChartSVG(elId) {
+  const wrap = $(elId), orig = wrap && wrap.querySelector("svg");
+  if (!orig) return null;
+  const clone = orig.cloneNode(true);
+  clone.querySelectorAll("[data-noexport]").forEach(n => n.remove());
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const vb = (orig.getAttribute("viewBox") || "0 0 640 300").split(/\s+/).map(Number);
+  const W = vb[2] || 640, H = vb[3] || 300;
+  clone.setAttribute("width", W); clone.setAttribute("height", H);
+  const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  bg.setAttribute("x", 0); bg.setAttribute("y", 0); bg.setAttribute("width", W); bg.setAttribute("height", H);
+  bg.setAttribute("fill", css("--surface") || "#ffffff");
+  clone.insertBefore(bg, clone.firstChild);
+  const ink2 = css("--ink-2") || "#4c5b68", lineC = css("--line") || "#d5dde3", ink = css("--ink") || "#16232d";
+  clone.querySelectorAll(".grid").forEach(e => { e.setAttribute("stroke", lineC); e.setAttribute("stroke-width", "1"); });
+  clone.querySelectorAll(".axis").forEach(e => { e.setAttribute("stroke", ink2); e.setAttribute("stroke-width", "1"); });
+  clone.querySelectorAll("text").forEach(e => {
+    if (!e.getAttribute("fill")) e.setAttribute("fill", ink2);
+    e.setAttribute("font-family", "IBM Plex Sans, Segoe UI, Roboto, Helvetica, Arial, sans-serif");
+    if (!e.style.fontSize) e.setAttribute("font-size", "12px");
+  });
+  clone.querySelectorAll("[stroke='var(--ink)'], [fill='var(--ink)']").forEach(e => {
+    if (e.getAttribute("stroke") === "var(--ink)") e.setAttribute("stroke", ink);
+    if (e.getAttribute("fill") === "var(--ink)") e.setAttribute("fill", ink);
+  });
+  return { xml: new XMLSerializer().serializeToString(clone), W, H };
+}
+
+function exportChart(elId, kind) {
+  const s = serializeChartSVG(elId);
+  if (!s) return;
+  const base = "yield_stress_" + elId.replace(/^c-/, "");
+  if (kind === "svg") { saveFile(base + ".svg", s.xml, "image/svg+xml"); return; }
+  const url = URL.createObjectURL(new Blob([s.xml], { type: "image/svg+xml;charset=utf-8" }));
+  const img = new Image();
+  img.onload = () => {
+    const scale = 2, cv = document.createElement("canvas");
+    cv.width = s.W * scale; cv.height = s.H * scale;
+    const ctx = cv.getContext("2d");
+    ctx.scale(scale, scale); ctx.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    cv.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = base + ".png";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, "image/png");
+  };
+  img.src = url;
+}
+
+document.querySelectorAll("[data-exp]").forEach(btn => btn.addEventListener("click", () => exportChart(btn.dataset.exp, btn.dataset.kind)));
+
+function saveFile(filename, text, mime = "text/plain") {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = filename; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function copyWithFlash(btn, text) {
+  const orig = btn.textContent;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+    else {
+      const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+    }
+    btn.textContent = "Copied!";
+  } catch (_) { btn.textContent = "Copy failed"; }
+  setTimeout(() => { btn.textContent = orig; }, 1400);
+}
+
+const pub = f => ({ model: f.model, label: f.label, k: f.k, excluded: f.excluded, dAICc: f.dAICc, weight: isFinite(f.weight) ? f.weight : null, AICc: f.AICc, S: f.S,
+  rms_relative: f.rms, tau0_Pa: f.tau0, mu_p_Pa_s: f.mu_p, K: f.K, m: f.m, n: isFinite(f.n) ? f.n : null, notes: f.flags,
+  carreau_yasuda: f.cy ? { eta0_Pa_s: f.cy.eta0, lambda_s: f.cy.lam, a: f.cy.a, n: f.cy.ncy, eta_inf: 0 } : null });
+
+$("btn-dl-json").addEventListener("click", () => {
+  if (!current) return; const { R, source, gd, truth, opts } = current;
+  saveFile("yield_stress_family_fit.json", JSON.stringify({
+    software: "yield_stress_family_fit.html 1.0.0, https://github.com/ktwyw/generalized-yield-stress-fluids-family",
+    method: "start-free least-squares fit of every member of tau^m = tau0^m + (mu_p gdot)^m + K gdot^n (relative residuals), AICc with k + 1, edge rule, ambiguity flag",
+    solver_options: YF.resolveOpts(opts),
+    source, points: gd.length, muted_points: current.mutedPts.length, true_parameters: truth || null,
+    selected: R.winner.model, unscreened_best: R.unscreened.model,
+    yield_stress_unresolved_flag: R.flag, within_dAICc_2: R.close.map(f => f.model),
+    crossovers_selected_1_s: YF.crossovers(R.winner),
+    members: R.fits.map(pub),
+  }, null, 2));
+});
+$("btn-dl-curve").addEventListener("click", () => {
+  if (!current) return; const { gd, R } = current, lo = gd[0] / 100, hi = gd[gd.length - 1] * 10;
+  let s = "shear_rate_1_s," + R.fits.map(f => `stress_${f.model}_Pa`).join(",") + "\n";
+  for (let k = 0; k <= 300; k++) { const g = lo * Math.pow(hi / lo, k / 300); s += `${g.toPrecision(7)},` + R.fits.map(f => YF.predict(f, g).toPrecision(8)).join(",") + "\n"; }
+  saveFile("yield_stress_family_curves.csv", s);
+});
+$("btn-dl-pipe").addEventListener("click", () => {
+  if (!current) return;
+  const { R, pipe } = current;
+  ensurePipeCurves(activeShown(R));
+  const keys = Object.keys(pipe.curves);
+  const D_mm = Math.max(0.1, +$("p-D").value || 25), L_m = Math.max(0.01, +$("p-L").value || 10), rho = Math.max(1, +$("p-rho").value || 1000);
+  const cell = v => (isFinite(v) ? v.toPrecision(8) : "");
+  let s = `# pipe_D_mm=${D_mm}, pipe_L_m=${L_m}, fluid_rho_kg_m3=${rho}\n`;
+  s += "wall_shear_stress_Pa,pressure_drop_kPa,"
+    + keys.map(k => `apparent_wall_shear_rate_${k}_1_s`).join(",") + ","
+    + keys.map(k => `flow_rate_${k}_L_min`).join(",") + "\n";
+  pipe.tw.forEach((w, i) => {
+    const dp = YF.pipeEngineering(0, w, { D_mm, L_m, rho }).dp_kPa;
+    const gCols = keys.map(k => cell(pipe.curves[k][i]));
+    const qCols = keys.map(k => {
+      const gApp = pipe.curves[k][i];
+      return isFinite(gApp) ? cell(YF.pipeEngineering(gApp, w, { D_mm, L_m, rho }).Q_L_min) : "";
+    });
+    s += `${w.toPrecision(7)},${dp.toPrecision(7)},${gCols.join(",")},${qCols.join(",")}\n`;
+  });
+  saveFile("yield_stress_family_pipe_flow.csv", s);
+});
+$("btn-dl-data").addEventListener("click", () => {
+  if (!current) return; const { gd, tau, R } = current;
+  let s = `shear_rate_1_s,stress_Pa,stress_fitted_${R.winner.model}_Pa,relative_residual\n`;
+  gd.forEach((g, i) => { const p = YF.predict(R.winner, g); s += `${g},${tau[i]},${p.toPrecision(8)},${(p / tau[i] - 1).toPrecision(6)}\n`; });
+  saveFile("yield_stress_family_data.csv", s);
+});
+$("btn-cp-tex").addEventListener("click", () => {
+  if (!current) return;
+  copyWithFlash($("btn-cp-tex"), YF.formatLatexTable(current.R, `Yield-stress model family fitted to ${current.source}.`));
+});
+$("btn-cp-py").addEventListener("click", () => {
+  if (!current) return;
+  copyWithFlash($("btn-cp-py"), YF.formatPythonSnippet(current.gd, current.tau, current.source));
+});
+
+/* Batch exports */
+$("btn-batch-csv").addEventListener("click", () => {
+  if (!batchState) return;
+  let s = "curve,N,selected,tau0_Pa,mu_p_Pa_s,K,m,n,rms_pct,within_dAICc_2,unresolved_flag\n";
+  for (const it of batchState.items) {
+    const R = it.R, w = R.winner;
+    s += `"${it.name.replace(/"/g, '""')}",${it.gd.length},${w.model},${w.tau0},${w.mu_p},${w.K},${w.m},${isFinite(w.n) ? w.n : ""},${(100 * w.rms).toFixed(4)},"${R.close.map(f => f.model).join(" ")}",${R.flag}\n`;
+  }
+  saveFile("yield_stress_batch_summary.csv", s);
+});
+$("btn-batch-json").addEventListener("click", () => {
+  if (!batchState) return;
+  saveFile("yield_stress_batch.json", JSON.stringify({
+    source: batchState.source,
+    curves: batchState.items.map(it => ({ name: it.name, points: it.gd.length, selected: it.R.winner.model, yield_stress_unresolved_flag: it.R.flag, within_dAICc_2: it.R.close.map(f => f.model), members: it.R.fits.map(pub) })),
+  }, null, 2));
+});
+$("btn-batch-tex").addEventListener("click", () => {
+  if (!batchState) return;
+  const lines = [
+    "\\begin{table}[htbp]", "\\centering",
+    `\\caption{Batch summary of start-free yield-stress model family fits (${YF.escLatex(batchState.source)}).}`,
+    "\\begin{tabular}{lrlrrll}", "\\toprule",
+    "Curve & $N$ & Selected & $\\tau_0$ (Pa) & RMS (\\%) & $\\Delta\\mathrm{AICc}<2$ & Status \\\\", "\\midrule",
+  ];
+  for (const it of batchState.items) {
+    const R = it.R, w = R.winner;
+    const st = R.flag ? "unresolved" : (w.flags.includes("at bound") ? "at bound" : "no flag");
+    lines.push(`${YF.escLatex(it.name)} & ${it.gd.length} & ${w.model} & ${fmt(w.tau0, 4)} & ${(100 * w.rms).toFixed(2)} & ${R.close.map(f => f.model).join(", ")} & ${st} \\\\`);
+  }
+  lines.push("\\bottomrule", "\\end{tabular}", "\\end{table}");
+  copyWithFlash($("btn-batch-tex"), lines.join("\n"));
+});
+
+/* Shareable URL hash permalink */
+function encodeB64Url(obj) {
+  const json = JSON.stringify(obj);
+  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeB64Url(str) {
+  let b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  return JSON.parse(decodeURIComponent(escape(atob(b64))));
+}
+
+$("btn-cp-url").addEventListener("click", () => {
+  if (!rawDataset) return;
+  const { opts, isDef, raw } = readSolverOpts();
+  const st = {};
+  if (rawDataset.origin && rawDataset.origin.type === "syn") {
+    st.s = "syn"; st.v = rawDataset.origin.v;
+  } else if (rawDataset.origin && rawDataset.origin.type === "ex") {
+    st.s = "ex"; st.k = rawDataset.origin.key;
+    if (batchState) st.bi = batchState.activeIdx;
+  } else if (rawDataset.gdAll.length <= 300) {
+    st.s = "dat"; st.n = rawDataset.source;
+    st.x = rawDataset.gdAll.map(v => +v.toPrecision(6));
+    st.y = rawDataset.tauAll.map(v => +v.toPrecision(6));
+  } else {
+    st.s = "ex"; st.k = "foam";
+  }
+  if (rawDataset.muted.size) st.m = [...rawDataset.muted];
+  if (rawDataset.tauMin > 0) st.tmin = rawDataset.tauMin;
+  if (!isDef) st.o = raw;
+  const hash = "#yf=" + encodeB64Url(st);
+  try { history.replaceState(null, "", hash); } catch (_) { location.hash = hash; }
+  copyWithFlash($("btn-cp-url"), location.href);
+});
+
+function restoreFromHash() {
+  const h = location.hash || "";
+  if (!h.startsWith("#yf=")) return false;
+  try {
+    const st = decodeB64Url(h.slice(4));
+    if (st.o) {
+      const o = st.o;
+      if (o.mLo !== undefined) $("o-mlo").value = o.mLo;
+      if (o.mHi !== undefined) $("o-mhi").value = o.mHi;
+      if (o.nLo !== undefined) $("o-nlo").value = o.nLo;
+      if (o.nHi !== undefined) $("o-nhi").value = o.nHi;
+      if (o.edge !== undefined) $("o-edge").value = o.edge;
+      if (o.nm !== undefined) $("o-nm").value = o.nm;
+      if (o.ngrid !== undefined) $("o-ngrid").value = o.ngrid;
+      if (o.allowCY !== undefined) $("o-cy").checked = Boolean(o.allowCY);
+      if (o.keepEdge !== undefined) $("o-keepedge").checked = Boolean(o.keepEdge);
+      readSolverOpts();
+    }
+    if (st.s === "syn" && Array.isArray(st.v) && st.v.length === FIELDS.length) {
+      switchSourceTab("synthetic");
+      FIELDS.forEach((id, i) => { $(id).value = st.v[i]; });
+      const matchPre = Object.entries(PRESETS).find(([, pr]) => pr.v.every((val, i) => val === +st.v[i]));
+      activePreset = matchPre ? matchPre[0] : "";
+      document.querySelectorAll("[data-pre]").forEach(o => o.setAttribute("aria-pressed", String(o.dataset.pre === activePreset)));
+      $("pre-note").textContent = matchPre ? matchPre[1].note : "";
+      const v = st.v, p = { tau0: v[0], mup: v[1], K: v[2], m: v[3], n: v[4], noise: v[5] / 100, gmin: v[6], decades: v[7], ppd: Math.round(v[8]), seed: v[9] };
+      const { gd, tau } = YF.synthetic(p);
+      loadSingleDataset(gd, tau, `synthetic: τ₀=${p.tau0}, μₚ=${p.mup}, K=${p.K}, m=${p.m}, n=${p.n}, ${(p.noise * 100).toFixed(1)}% noise, seed ${p.seed}`, { tau0: p.tau0, mu_p: p.mup, K: p.K, m: p.m, n: p.n }, { type: "syn", v }, st.m, st.tmin);
+      return true;
+    }
+    if (st.s === "ex" && EXAMPLES[st.k]) {
+      switchSourceTab("paste");
+      showExample(st.k, false);
+      const t = parseTable(EXAMPLES[st.k].text);
+      const [jx, jy] = guessColumns(t.header, t.numericCols);
+      const autoGroup = guessGroupSpec(t, jx, jy);
+      if (autoGroup) {
+        const curves = splitCurves(t, jx, jy, autoGroup.fn);
+        if (curves.length >= 2) { runBatch(curves, EXAMPLES[st.k].source, { type: "ex", key: st.k }, st.bi || 0, st.m, st.tmin); return true; }
+      }
+      loadSingleDataset(t.col(jx), t.col(jy), EXAMPLES[st.k].source, null, { type: "ex", key: st.k }, st.m, st.tmin);
+      return true;
+    }
+    if (st.s === "dat" && Array.isArray(st.x) && Array.isArray(st.y) && st.x.length === st.y.length) {
+      switchSourceTab("paste");
+      $("paste").value = "shear_rate_1_s, stress_Pa\n" + st.x.map((x, i) => `${x}, ${st.y[i]}`).join("\n");
+      loadSingleDataset(st.x, st.y, st.n || "shared data", null, { type: "custom" }, st.m, st.tmin);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+/* ---------------------------------------------------------------- start --- */
+if (!restoreFromHash()) $("btn-fit-paste").click();
+
+})();
+</script>
+</body>
+</html>

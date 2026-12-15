@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yieldfamily"
+version = "1.0.0"
+description = "Start-free least-squares fitting and selection of the five-parameter yield-stress model family"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Yanwei Wang", email = "yanwei.wang@nu.edu.kz"}]
+classifiers = ["License :: OSI Approved :: MIT License"]
+dependencies = ["numpy>=2.0", "scipy>=1.10"]
+
+[project.optional-dependencies]
+figures = ["matplotlib>=3.7", "seaborn>=0.13"]
+test = ["pytest>=7.0"]
+
+[project.scripts]
+yieldfamily = "yieldfamily.cli:main"
+
+[project.urls]
+Repository = "https://github.com/ktwyw/generalized-yield-stress-fluids-family"
+
+[tool.setuptools]
+packages = ["yieldfamily"]

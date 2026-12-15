@@ -1,0 +1,74 @@
+cff-version: 1.2.0
+message: "If you use this software or its data, please cite it as below, together with the paper (submitted to the Journal of Non-Newtonian Fluid Mechanics)."
+type: software
+title: "yieldfamily: fitting a family of yield-stress models without starting values and recognizing an unresolved yield stress"
+abstract: >-
+  Python package and single-file browser app that fit every member of the
+  five-parameter yield-stress model family tau^m = tau0^m + (mu_p gdot)^m +
+  K gdot^n (generalized Casson, generalized Bingham, Carreau-Yasuda with zero
+  high-shear viscosity, Heinz-Casson, Herschel-Bulkley, modified Bingham and
+  others) without starting values, rank them by AICc with an edge rule, flag
+  windows that cannot resolve a yield stress, and compute pipe flow. The
+  repository reproduces every result and figure of the accompanying paper.
+authors:
+  - family-names: Wang
+    given-names: Yanwei
+    orcid: "https://orcid.org/0000-0002-8488-9833"
+    affiliation: "Department of Chemical and Materials Engineering, School of Engineering, Nazarbayev University"
+    email: yanwei.wang@nu.edu.kz
+repository-code: "https://github.com/ktwyw/generalized-yield-stress-fluids-family"
+url: "https://ktwyw.github.io/generalized-yield-stress-fluids-family/web/yield_stress_family_fit.html"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-15"
+keywords:
+  - rheology
+  - yield stress
+  - Herschel-Bulkley model
+  - Casson model
+  - generalized Bingham model
+  - model selection
+  - nonlinear least squares
+  - non-Newtonian fluids
+references:
+  - type: article
+    title: "Investigation of shear banding in three-dimensional foams"
+    authors:
+      - family-names: Ovarlez
+        given-names: G.
+      - family-names: Krishan
+        given-names: K.
+      - family-names: Cohen-Addad
+        given-names: S.
+    journal: "EPL"
+    volume: 91
+    start: 68005
+    year: 2010
+    doi: "10.1209/0295-5075/91/68005"
+  - type: article
+    title: "Variations of the Herschel-Bulkley exponent reflecting contributions of the viscous continuous phase to the shear rate-dependent stress of soft glassy materials"
+    authors:
+      - family-names: Caggioni
+        given-names: M.
+      - family-names: Trappe
+        given-names: V.
+      - family-names: Spicer
+        given-names: P. T.
+    journal: "Journal of Rheology"
+    volume: 64
+    start: 413
+    end: 422
+    year: 2020
+    doi: "10.1122/1.5120633"
+preferred-citation:
+  type: article
+  title: "Fitting a family of yield-stress models without starting values and recognizing an unresolved yield stress"
+  authors:
+    - family-names: Wang
+      given-names: Yanwei
+      orcid: "https://orcid.org/0000-0002-8488-9833"
+      affiliation: "Department of Chemical and Materials Engineering, School of Engineering, Nazarbayev University"
+  journal: "Journal of Non-Newtonian Fluid Mechanics"
+  status: submitted
+  year: 2026
+  notes: "Submitted December 2026; volume, pages and DOI to be added on publication."

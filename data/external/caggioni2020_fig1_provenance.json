@@ -1,0 +1,19 @@
+{
+ "source": "M. Caggioni, V. Trappe, P. T. Spicer, Variations of the Herschel-Bulkley exponent reflecting contributions of the viscous continuous phase to the shear rate-dependent stress of soft glassy materials, J. Rheol. 64 (2020) 413-422, doi:10.1122/1.5120633",
+ "figure": "Fig. 1 (a) 75 wt.% oil, (b) 85 wt.% oil; filled symbols only (shear rates 1-100 1/s, the range fitted in the source)",
+ "image": "embedded raster of Fig. 1 on page 4 of the article PDF, 1000 x 1110 pixels at 300 dpi (extract with: pdfimages -png -f 4 -l 4 <article.pdf> img)",
+ "axes": {
+  "x": "log10(rate) = -1 + 4 (x - 112)/(975 - 112), pixel columns of the frame at 0.1 and 1000 1/s",
+  "y_panel_a": "log10(stress) = 1 + (391.0 - y)/(391.0 - 162.0), major ticks at 10 and 100 Pa",
+  "y_panel_b": "log10(stress) = 1 + (941.5 - y)/(941.5 - 712.0)"
+ },
+ "rates": "logarithmic grid 10^(k/10), k = 0..20; the marker centres agree with it within 1 pixel (0.005 decade)",
+ "markers": "filled marker shapes rendered at the measured size and matched to the image after removal of the thin fitted lines (binary opening), three markers per column fitted together where they overlap; quarter-pixel steps",
+ "checks": {
+  "refit_HB_exponents_vs_Table_I": "0.647/0.63, 0.597/0.60, 0.540/0.54, 0.594/0.60, 0.586/0.58, 0.516/0.52",
+  "plotted_fit_lines_vs_Table_I_parameters": "within 1-3 per cent at 150-700 1/s (rounding of the tabulated parameters)"
+ },
+ "reading_accuracy": "about 0.5 pixel, i.e. 0.002 decade or 0.5 per cent in stress",
+ "image_sha256": "49d0554cf31f1283789fd382ff6d4cf2896ab47ec3b0a348f1b6fb92a54916c1",
+ "script": "scripts/digitize_emulsions.py <extracted image> reproduces the CSV"
+}
