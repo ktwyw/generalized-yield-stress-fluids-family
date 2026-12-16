@@ -1059,6 +1059,65 @@ function candidatesAtM(D, tau, spec, m, out, o = null) {
   }
 }
 
+/* Boundary faces.  The coefficients are kept non-negative, so the best fit of a member lies either
+   at a stationary point with all coefficients positive (a root of the consistency determinant) or on
+   a face where one coefficient is zero.  On such a face the member IS the smaller member without
+   that term.  Each face is therefore fitted as a member of its own, by the same start-free
+   procedure, and its solution is used as a further start for the polish of the full member.
+   This guarantees that a member never fits worse than a member it contains. */
+let FACE_MEMO = null;
+const faceKey = spec => JSON.stringify([spec.terms, spec.m, spec.n === undefined ? "u" : spec.n, spec.mRange || null, Boolean(spec.nFromM)]);
+function embedFace(rp, sub, spec, t, lo, hi) {
+  const ks = sub.terms.length, c = rp.slice(0, ks); c.splice(t, 0, 0);
+  let i = ks; const p = c;
+  if (spec.m === null) p.push(rp[i++]);
+  if (spec.terms.includes("n") && spec.n === null) {
+    const slot = p.length;
+    if (sub.terms.includes("n") && sub.n === null) p.push(rp[i]);
+    else { const m = spec.m === null ? p[slot - 1] : spec.m; p.push(Math.min(hi[slot], Math.max(lo[slot], spec.nFromM ? 1 : m + 1))); }  /* K = 0: n is arbitrary */
+  }
+  return p;
+}
+function fitRaw(D, tUse, spec, o, nm, memo) {
+  const key = faceKey(spec); if (memo.has(key)) return memo.get(key);
+  const { freeM, lo, hi } = layout(spec, o), k = spec.terms.length;
+  const mGrid = freeM ? Array.from({ length: nm }, (_, j) => spec.mRange[0] + (spec.mRange[1] - spec.mRange[0]) * j / (nm - 1)) : [spec.m];
+  const prof = new Array(mGrid.length).fill(Infinity), cand = new Array(mGrid.length).fill(null);
+  mGrid.forEach((m, j) => {
+    const list = []; candidatesAtM(D, tUse, spec, m, list, o);
+    for (const { S, q } of list) if (S < prof[j]) { prof[j] = S; cand[j] = q; }
+  });
+  const polish = p0 => lsq((p, j) => residual(p, spec, D, tUse, null, j), p0, lo, hi, { maxIter: 500, ftol: 1e-15, xtol: 1e-15 });
+  let best = null;
+  const pmin = Math.min(...prof);
+  if (isFinite(pmin) && pmin < 1e3 * tUse.length) {
+    if (freeM) {
+      let idx = [];
+      for (let j = 0; j < mGrid.length; j++) if (isFinite(prof[j]) && (j === 0 || prof[j] <= prof[j - 1]) && (j === mGrid.length - 1 || prof[j] <= prof[j + 1])) idx.push(j);
+      idx = idx.sort((a, b) => prof[a] - prof[b]).slice(0, 3);
+      for (const j of idx) {
+        const q = cand[j], p0 = [...q.slice(0, k), mGrid[j], ...q.slice(k)];
+        const s = polish(p0); if (!best || s.S < best.S) best = s;
+      }
+    } else {
+      const j = prof.indexOf(pmin); best = polish(cand[j]);
+    }
+  }
+  if (k >= 2) for (let t = 0; t < k; t++) {
+    const sub = Object.assign({}, spec, { terms: spec.terms.filter((_, i) => i !== t) });
+    if (!sub.terms.includes("n")) sub.n = undefined;
+    const r = fitRaw(D, tUse, sub, o, nm, memo); if (!r) continue;
+    if (r.prof.length === prof.length) r.prof.forEach((v, j) => { if (v < prof[j]) prof[j] = v; });
+    if (!best || r.S < best.S * (1 - 1e-12)) {
+      const p0 = embedFace(r.p, sub, spec, t, lo, hi), s = polish(p0);
+      const cur = s.S <= r.S ? s : { p: p0, S: r.S };
+      if (!best || cur.S < best.S) best = cur;
+    }
+  }
+  const out = best && isFinite(best.S) && best.S < 1e3 * tUse.length ? { p: best.p, S: best.S, mGrid, prof } : null;
+  memo.set(key, out); return out;
+}
+
 function fitModel(gd, tau, spec, opts) {
   const hasOpts = opts !== undefined && opts !== null;
   const o = hasOpts ? resolveOpts(opts) : null;
@@ -1066,29 +1125,11 @@ function fitModel(gd, tau, spec, opts) {
   let tUse = tau, tScale = Math.sqrt(Math.min(...tau) * Math.max(...tau));
   if (!isFinite(tScale) || tScale <= 0 || (tScale >= 1e-12 && tScale <= 1e12)) tScale = 1;
   else tUse = Float64Array.from(tau, t => t / tScale);
-  const D = prepare(gd), { freeM, lo, hi } = layout(spec, o), k = spec.terms.length;
-  const mGrid = freeM ? Array.from({ length: nm }, (_, j) => spec.mRange[0] + (spec.mRange[1] - spec.mRange[0]) * j / (nm - 1)) : [spec.m];
-  const prof = new Array(mGrid.length).fill(Infinity), cand = new Array(mGrid.length).fill(null);
-  mGrid.forEach((m, j) => {
-    const list = []; candidatesAtM(D, tUse, spec, m, list, o);
-    for (const { S, q } of list) if (S < prof[j]) { prof[j] = S; cand[j] = q; }
-  });
-  const pmin = Math.min(...prof);
-  if (!isFinite(pmin) || pmin >= 1e3 * tUse.length) return null;
-  const polish = p0 => lsq((p, j) => residual(p, spec, D, tUse, null, j), p0, lo, hi, { maxIter: 500, ftol: 1e-15, xtol: 1e-15 });
-  let best = null;
-  if (freeM) {
-    let idx = [];
-    for (let j = 0; j < mGrid.length; j++) if (isFinite(prof[j]) && (j === 0 || prof[j] <= prof[j - 1]) && (j === mGrid.length - 1 || prof[j] <= prof[j + 1])) idx.push(j);
-    idx = idx.sort((a, b) => prof[a] - prof[b]).slice(0, 3);
-    for (const j of idx) {
-      const q = cand[j], p0 = [...q.slice(0, k), mGrid[j], ...q.slice(k)];
-      const s = polish(p0); if (!best || s.S < best.S) best = s;
-    }
-  } else {
-    const j = prof.indexOf(pmin); best = polish(cand[j]);
-  }
-  const out = natural(best.p, spec, D.x0, best.S, gd.length, mGrid, prof, o);
+  const dkey = Array.from(gd).join(",") + "|" + Array.from(tau).join(",") + "|" + JSON.stringify(o);
+  if (!FACE_MEMO || FACE_MEMO.dkey !== dkey) FACE_MEMO = { dkey, D: prepare(gd), map: new Map() };
+  const D = FACE_MEMO.D, raw = fitRaw(D, tUse, spec, o, nm, FACE_MEMO.map);
+  if (!raw) return null;
+  const out = natural(raw.p, spec, D.x0, raw.S, gd.length, raw.mGrid, raw.prof.slice(), o);
   if (tScale !== 1 && out) {
     const sm = Math.pow(tScale, out.m);
     out.tau0 *= tScale; out.mu_p *= tScale; out.K *= sm;
