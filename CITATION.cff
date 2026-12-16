@@ -20,7 +20,7 @@ repository-code: "https://github.com/ktwyw/generalized-yield-stress-fluids-famil
 url: "https://ktwyw.github.io/generalized-yield-stress-fluids-family/web/yield_stress_family_fit.html"
 license: MIT
 version: "1.0.0"
-date-released: "2026-12-15"
+date-released: "2026-12-16"
 keywords:
   - rheology
   - yield stress

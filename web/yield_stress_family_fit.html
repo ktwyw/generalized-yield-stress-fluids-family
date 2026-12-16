@@ -1048,6 +1048,7 @@ function candidatesAtM(D, tau, spec, m, out, o = null) {
   const { freeM, freeN, lo, hi } = layout(spec, o), k = spec.terms.length;
   const ns = freeN ? nRoots(D, y, w, m, spec, o ? o.ngrid : 600, 0.02, o) : [spec.n === undefined ? null : spec.n];
   const loM = freeM ? lo.filter((_, i) => i !== k) : lo, hiM = freeM ? hi.filter((_, i) => i !== k) : hi;
+  if (freeN && !ns.length) ns.push(spec.nFromM ? m + loM[k] : loM[k], spec.nFromM ? m + hiM[k] : hiM[k]);
   for (const n of ns) {
     const nn = n === null ? m : n;
     const cols = spec.terms.map(t => Float64Array.from(D.L, (l, i) => (t === "1" ? 1 : Math.exp((t === "m" ? m : nn) * l)) * sw[i]));
@@ -1074,7 +1075,12 @@ function embedFace(rp, sub, spec, t, lo, hi) {
   if (spec.terms.includes("n") && spec.n === null) {
     const slot = p.length;
     if (sub.terms.includes("n") && sub.n === null) p.push(rp[i]);
-    else { const m = spec.m === null ? p[slot - 1] : spec.m; p.push(Math.min(hi[slot], Math.max(lo[slot], spec.nFromM ? 1 : m + 1))); }  /* K = 0: n is arbitrary */
+    else {
+      const m = spec.m === null ? p[slot - 1] : spec.m;
+      let nd = spec.nFromM ? 1 : 0.5 * (lo[slot] + hi[slot]);
+      if (!spec.nFromM && Math.abs(nd - m) < 0.2) nd = lo[slot] + 0.25 * (hi[slot] - lo[slot]);
+      p.push(Math.min(hi[slot], Math.max(lo[slot], nd)));  /* K = 0: n is arbitrary */
+    }
   }
   return p;
 }
@@ -1139,7 +1145,7 @@ function fitModel(gd, tau, spec, opts) {
   return out;
 }
 
-const aicc = (S, N, k) => { const kk = k + 1; return N * Math.log(Math.max(S / N, 1e-32)) + 2 * kk + 2 * kk * (kk + 1) / (N - kk - 1); };
+const aicc = (S, N, k) => { const kk = k + 1; return N * Math.log(Math.max(S / N, 1e-28)) + 2 * kk + 2 * kk * (kk + 1) / (N - kk - 1); };
 
 function natural(p, spec, x0, S, N, mGrid, prof, o = null) {
   const nLo = o ? o.nLo : N_LO, nHi = o ? o.nHi : N_HI, edge = o ? o.edge : EDGE;
@@ -1149,16 +1155,18 @@ function natural(p, spec, x0, S, N, mGrid, prof, o = null) {
   let C = spec.terms.includes("n") ? coef["n"] * Math.pow(x0, -n) : 0;
   let tau0 = A > 0 ? Math.pow(A, 1 / m) : 0, mup = B > 0 ? Math.pow(B, 1 / m) : 0;
   if (!isFinite(tau0)) tau0 = NaN; if (!isFinite(mup)) mup = NaN;
+  const big = Math.max(...c.map(Math.abs)) || 1, zeroFlags = [];
+  for (const [t, name] of [["1", "tau0"], ["m", "mu_p"], ["n", "K"]]) if (t in coef && coef[t] <= 1e-9 * big) zeroFlags.push(name + "=0");
+  const hasK = !zeroFlags.includes("K=0");
   const flags = [], freeN = spec.terms.includes("n") && spec.n === null;
-  if (freeN && !spec.nFromM && n < nLo + edge) flags.push("n->0");
-  if (freeN && spec.terms.includes("m") && Math.abs(n - m) < edge) flags.push("n~m");
-  const big = Math.max(...c.map(Math.abs)) || 1;
-  for (const [t, name] of [["1", "tau0"], ["m", "mu_p"], ["n", "K"]]) if (t in coef && coef[t] <= 1e-9 * big) flags.push(name + "=0");
-  if (flags.includes("tau0=0")) tau0 = 0;
-  if (flags.includes("mu_p=0")) mup = 0;
-  if (flags.includes("K=0")) C = 0;
+  if (freeN && hasK && !spec.nFromM && n < nLo + edge) flags.push("n->0");
+  if (freeN && hasK && spec.terms.includes("m") && Math.abs(n - m) < edge) flags.push("n~m");
+  flags.push(...zeroFlags);
+  if (zeroFlags.includes("tau0=0")) tau0 = 0;
+  if (zeroFlags.includes("mu_p=0")) mup = 0;
+  if (!hasK) C = 0;
   if (spec.m === null && Math.min(Math.abs(m - spec.mRange[0]), Math.abs(m - spec.mRange[1])) < 1e-6) flags.push("m at bound");
-  if (freeN && !spec.nFromM && Math.abs(n - nHi) < 1e-6) flags.push("n at bound");
+  if (freeN && hasK && !spec.nFromM && Math.abs(n - nHi) < 1e-6) flags.push("n at bound");
   const out = { model: spec.key, label: spec.label, k: spec.k, N, S, rms: Math.sqrt(S / N), AICc: aicc(S, N, spec.k), tau0, mu_p: mup, K: C,
                 m, n: n === null ? NaN : n, A, B, C, flags: flags.join(" "), mGrid, prof, cy: null };
   if (m < 0 && B > 0 && C > 0 && !flags.includes("mu_p=0") && !flags.includes("K=0")) {
@@ -1352,7 +1360,7 @@ function fCrit95(nu) {
 
 function profileCI(f) {
   if (!f || !f.mGrid || f.mGrid.length < 2 || !(f.N > f.k)) return null;
-  const nu = f.N - f.k, ratio = 1 + fCrit95(nu) / nu, target = Math.max(f.S, 1e-32 * f.N) * ratio;
+  const nu = f.N - f.k, ratio = 1 + fCrit95(nu) / nu, target = Math.max(f.S, 1e-28 * f.N) * ratio;
   const pts = f.mGrid.map((m, j) => ({ m, s: f.prof[j] }));
   if (isFinite(f.m) && isFinite(f.S) && !pts.some(p => Math.abs(p.m - f.m) < 1e-12 && p.s <= f.S)) {
     pts.push({ m: f.m, s: f.S });
@@ -2892,8 +2900,8 @@ function drawProfileChart() {
     yScale: "log", xLabel: showNeg ? "exponent m (Carreau–Yasuda branch, m < 0)" : "exponent m", yLabel: "S(m) / S_min", legend: "top",
     hLines: [{ y: thr, color: amber, dash: "5 4", label: `95% CI (${thr.toFixed(2)})` }],
     series: [
-      ...prof.map(f => ({ type: "line", data: f.mGrid.map((m, j) => ({ x: m, y: Math.max(f.prof[j], 1e-32 * f.N) / Math.max(smin, 1e-32 * f.N) })), color: COLORS[f.model], width: 2, dash: f.excluded ? "7 4" : "none", label: f.model + (f.excluded ? " (excluded)" : "") })),
-      { type: "marker", data: prof.map(f => ({ x: f.m, y: Math.max(f.S, 1e-32 * f.N) / Math.max(smin, 1e-32 * f.N) })), color: ink, r: 4 },
+      ...prof.map(f => ({ type: "line", data: f.mGrid.map((m, j) => ({ x: m, y: Math.max(f.prof[j], 1e-28 * f.N) / Math.max(smin, 1e-28 * f.N) })), color: COLORS[f.model], width: 2, dash: f.excluded ? "7 4" : "none", label: f.model + (f.excluded ? " (excluded)" : "") })),
+      { type: "marker", data: prof.map(f => ({ x: f.m, y: Math.max(f.S, 1e-28 * f.N) / Math.max(smin, 1e-28 * f.N) })), color: ink, r: 4 },
     ],
   });
 }

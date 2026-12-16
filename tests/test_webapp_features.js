@@ -239,4 +239,27 @@ check("svgChart breaks line paths across non-finite gaps and staggers clustered 
   assert.strictEqual(new Set(ys).size, 3, `clustered vLine labels must be staggered onto 3 distinct rows, got ${ys}`);
 });
 
+// 12. Boundary-face nesting invariant, smooth box-boundary profile S(m), noiseless Bingham parsimony, and K=0 flag guard
+check("boundary-face nesting invariant, smooth T0/5P profile S(m), noiseless Bingham k=3 selection, and K=0 flag guard", () => {
+  const syn = YF.synthetic({ tau0: 5, mup: 0.1, K: 1, m: 0.5, n: 0.2, gmin: 0.158, decades: 5, ppd: 8, noise: 0.02, seed: 1 });
+  const r = YF.analyze(syn.gd, syn.tau);
+  const byM = Object.fromEntries(r.fits.map(f => [f.model, f]));
+  for (const [big, subs] of [["5P", ["GC", "GB", "HC", "HB", "MB", "CTS"]], ["GC", ["HC", "HB"]], ["GB", ["HB", "MB", "CTS"]]]) {
+    for (const sm of subs) assert(byM[big].S <= byM[sm].S * (1 + 1e-9) + 1e-15, `${big}.S must be <= ${sm}.S`);
+  }
+  if (byM.T0.m > 0) assert(byM["5P"].S <= byM.T0.S * (1 + 1e-9) + 1e-15, "5P.S must be <= T0.S when T0.m > 0");
+  // T0 profile at m = 0.375 (index 11) must transition smoothly into m = 0.400 (index 12), without a 300x jump
+  assert(byM.T0.prof[11] / byM.T0.prof[12] < 3.0, `expected smooth T0 profile across m=0.375..0.400, got ratio ${byM.T0.prof[11] / byM.T0.prof[12]}`);
+
+  // Exact noiseless 2-parameter Bingham fluid selects a 3-parameter member by parsimony (not k=4 GB)
+  const gd = Array.from({ length: 41 }, (_, i) => 0.01 * Math.pow(10, 5 * i / 40));
+  const rBing = YF.analyze(gd, gd.map(g => 5 + 0.5 * g));
+  assert.strictEqual(rBing.winner.k, 3, `noiseless Bingham must select a k=3 member, got ${rBing.winner.model} (k=${rBing.winner.k})`);
+  for (const f of rBing.fits) {
+    if (f.flags.includes("K=0")) {
+      assert(!f.flags.includes("n->0") && !f.flags.includes("n~m") && !f.flags.includes("n at bound"), `K=0 fit must not carry spurious n flags: ${f.flags}`);
+    }
+  }
+});
+
 console.log(`All ${passed}/${passed} feature test suites passed.`);

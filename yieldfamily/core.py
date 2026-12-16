@@ -331,7 +331,7 @@ def aicc_score(S, N, k):
     more parameter, so the penalty uses k + 1 (the usual convention).
     """
     kk = k + 1
-    return N * math.log(max(S / N, 1e-32)) + 2 * kk + 2 * kk * (kk + 1) / (N - kk - 1)
+    return N * math.log(max(S / N, 1e-28)) + 2 * kk + 2 * kk * (kk + 1) / (N - kk - 1)
 
 
 def _natural(p, spec, x0, S, N, m_grid, prof):
@@ -348,26 +348,27 @@ def _natural(p, spec, x0, S, N, m_grid, prof):
     mup = mup if math.isfinite(mup) else float("nan")
     k = spec["k"]
     aicc = aicc_score(S, N, k)
+    big = max(abs(v) for v in c) or 1.0
+    zero_flags = [f"{name}=0" for t, name in (("1", "tau0"), ("m", "mu_p"), ("n", "K"))
+                  if t in coef and coef[t] <= 1e-9 * big]
+    has_k = "K=0" not in zero_flags
     flags = []
     free_n = "n" in spec["terms"] and spec.get("n") is None
-    if free_n and not spec.get("n_from_m") and n < N_LO + EDGE:
+    if free_n and has_k and not spec.get("n_from_m") and n < N_LO + EDGE:
         flags.append("n->0")        # K gdot^n is nearly constant: acts as a yield stress
-    if free_n and "m" in spec["terms"] and abs(n - m) < EDGE:
+    if free_n and has_k and "m" in spec["terms"] and abs(n - m) < EDGE:
         flags.append("n~m")
-    big = max(abs(v) for v in c) or 1.0
-    for t, name in (("1", "tau0"), ("m", "mu_p"), ("n", "K")):
-        if t in coef and coef[t] <= 1e-9 * big:
-            flags.append(f"{name}=0")
-    if "tau0=0" in flags:
+    flags.extend(zero_flags)
+    if "tau0=0" in zero_flags:
         tau0 = 0.0                  # the solver leaves a residue of order 1e-40
-    if "mu_p=0" in flags:
+    if "mu_p=0" in zero_flags:
         mup = 0.0
-    if "K=0" in flags:
+    if not has_k:
         C = 0.0                     # same treatment as tau0 and mu_p
     if spec["m"] is None and min(abs(m - spec["m_range"][0]),
                                  abs(m - spec["m_range"][1])) < 1e-6:
         flags.append("m at bound")
-    if free_n and not spec.get("n_from_m") and abs(n - N_HI) < 1e-6:
+    if free_n and has_k and not spec.get("n_from_m") and abs(n - N_HI) < 1e-6:
         flags.append("n at bound")  # the exponent stopped at the upper end of the search
     out = dict(model=spec["key"], label=spec["label"], k=k, N=N, S=S,
                rms=math.sqrt(S / N), AICc=aicc, tau0=tau0, mu_p=mup, K=C,

@@ -92,7 +92,7 @@ The `fig_*.py` scripts (sharing `style.py`) are run by `make_all_figures.py`, an
 
     python -m pytest tests                  # fits, ranking, flags, pipe flow and its edge cases, foam and emulsion examples
     node tests/test_app.js                  # the browser app gives the same fits as the package (54 checks)
-    node tests/test_webapp_features.js      # crossovers, velocity profile, profile interval, perturbation check, LaTeX export, extreme stress scales, chart paths, CSV parser (11 suites)
+    node tests/test_webapp_features.js      # crossovers, velocity profile, profile interval, perturbation check, LaTeX export, extreme stress scales, chart paths, CSV parser, boundary faces (12 suites)
     python scripts/make_app_reference.py    # regenerate the reference fits for that test
     python notebooks/build_tutorial.py      # rebuild the tutorial, then execute it:
     jupyter nbconvert --to notebook --execute --inplace notebooks/tutorial_yield_stress_family.ipynb
